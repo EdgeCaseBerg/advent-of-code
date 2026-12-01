@@ -2,13 +2,14 @@ use std::fs;
 use std::collections::HashMap;
 
 fn main() {
-    part1();
-    part2();
+    let raw_data = fs::read_to_string("src/input1.txt").expect("bad input data");
+    part1(&raw_data);
+    part2(&raw_data);
 }
 
 
-fn part1() {
-    let raw_data = fs::read_to_string("src/input1.txt").expect("bad input data");
+fn part1(raw_data: &str) {
+    
     let lines = raw_data.lines().filter(|line| !line.is_empty());
     let mut m = HashMap::new();
     for id in lines {
@@ -23,8 +24,7 @@ fn part1() {
     eprintln!("Answer: {}", sorted[n-1].0 * sorted[n-2].0 * sorted[n-3].0);
 }
 
-fn part2() {
-    let raw_data = fs::read_to_string("src/input1.txt").expect("bad input data");
+fn part2(raw_data: &str) {
     let lines = raw_data.lines().filter(|line| !line.is_empty());
     let mut m = HashMap::new();
     for id in lines {
