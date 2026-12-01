@@ -7,34 +7,27 @@ fn main() {
     part2(&raw_data);
 }
 
-
-fn part1(raw_data: &str) {
-    
+fn ids_to_counts(raw_data: &str) -> HashMap<&str, u32> {
     let lines = raw_data.lines().filter(|line| !line.is_empty());
     let mut m = HashMap::new();
     for id in lines {
         m.entry(id).and_modify(|count| *count += 1).or_insert(1);
     }
-    let mut sorted: Vec<(u32, u32)> = m.into_iter().map(|(k,v)| (k.parse().unwrap(), v)).collect();
+    m
+}
+
+fn part1(raw_data: &str) {
+    let counts = ids_to_counts(raw_data);
+    let mut sorted: Vec<(u32, u32)> = counts.into_iter().map(|(k,v)| (k.parse().unwrap(), v)).collect();
     sorted.sort_by_key(|t| t.1);
-    for (key, counts) in &sorted {
-        eprintln!("{:?}", (key, counts));
-    }
     let n = sorted.len();
-    eprintln!("Answer: {}", sorted[n-1].0 * sorted[n-2].0 * sorted[n-3].0);
+    eprintln!("Answer 1: {}", sorted[n-1].0 * sorted[n-2].0 * sorted[n-3].0);
 }
 
 fn part2(raw_data: &str) {
-    let lines = raw_data.lines().filter(|line| !line.is_empty());
-    let mut m = HashMap::new();
-    for id in lines {
-        m.entry(id).and_modify(|count| *count += 1).or_insert(1);
-    }
-    let mut sorted: Vec<(u32, u32)> = m.into_iter().map(|(k,v)| (k.parse().unwrap(), v)).collect();
+    let counts = ids_to_counts(raw_data);
+    let mut sorted: Vec<(u32, u32)> = counts.into_iter().map(|(k,v)| (k.parse().unwrap(), v)).collect();
     sorted.sort_by_key(|t| t.1);
-    for (key, counts) in &sorted {
-        eprintln!("{:?}", (key, counts));
-    }
     let n = sorted.len();
-    eprintln!("Answer: {}", sorted[0].0 * sorted[1].0 * sorted[2].0);
+    eprintln!("Answer 2: {}", sorted[0].0 * sorted[1].0 * sorted[2].0);
 }
