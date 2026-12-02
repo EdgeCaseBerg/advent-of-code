@@ -19,6 +19,9 @@ fn part1(raw_data: &str) -> usize {
             distance += 1;
         }
         loop {
+            if !pattern.contains(&p) {
+                break;
+            }
             if pattern[distance % 6] == p {
                 break;
             }
