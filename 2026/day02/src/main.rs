@@ -26,7 +26,6 @@ fn part1(raw_data: &str) -> usize {
             }
             distance += 1;
         }
-        eprintln!("moved {distance} for program {p}");
     }
     
     eprintln!("Answer 1: {}", distance);
@@ -47,7 +46,6 @@ mod tests {
 
 fn part2(raw_data: &str) -> usize {
     let rearranged = rearrange(raw_data);
-    eprintln!("rearranged: {}", rearranged);
     let distance = part1(&rearranged);
     eprintln!("Answer 2: {}", distance);
     distance
