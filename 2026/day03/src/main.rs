@@ -102,66 +102,6 @@ mod tests {
     }
 }
 
-type Point = (isize, isize);
-fn sq_distance(p1: Point, p2: Point) -> isize {
-    p1.0.saturating_sub(p2.0) * p1.0.saturating_sub(p2.0)
-        + p1.1.saturating_sub(p2.1) * p1.1.saturating_sub(p2.1)
-}
-
-fn dot(a: Point, b: Point) -> isize {
-    a.0 * b.0 + a.1 * b.1
-}
-
-struct Partners {
-    tl_corner: Point,
-    partners: Vec<Point>,
-    squares: usize,
-}
-
-use std::collections::HashMap;
-
-impl Partners {
-    fn count_squares(&self) -> usize {
-        //
-        self.squares / 4
-    }
-    // this is going to overcount by at least x4? Since we're checking each point against each other point
-    // so even though we walk along the top left corner, so if you get 71630 then drop it to 17907... but thats still too high by far.
-    fn constrain(&mut self) {
-        let mut h: HashMap<_, Vec<_>> = HashMap::new();
-        // Compute distance from tl corner to every other point
-        for p in self.partners.iter() {
-            let d = sq_distance(self.tl_corner, *p);
-            h.entry(d).or_default().push(p);
-        }
-        // retain only points with same distance from corner, this gets us 2 points that should be perpindicular to each other
-        // note: I don't think is quite right. the idea is, but does our grid really work this way...
-        // using isqrt would round down which might be wrong. but is it possible  and probably that squared distance results in dups?
-        let mut potential = h.clone();
-        potential.retain(|k, values| values.len() == 2);
-
-        for (_, v) in potential {
-            let (or, oc) = self.tl_corner;
-            let a = (v[0].0 - or, v[0].1 - oc);
-            let b = (v[1].0 - or, v[1].1 - oc);
-            if dot(a, b) == 0 {
-                // if these are perpindicular then the only question is if there's a third point to connect them all.
-                let fourth_point = (or + v[0].0 + v[1].0, oc + v[0].1 + v[1].1);
-                let fd = sq_distance(self.tl_corner, fourth_point);
-                if h.entry(fd)
-                    .or_default()
-                    .iter()
-                    .find(|p| ***p == fourth_point)
-                    .is_some()
-                {
-                    // we have found a square.
-                    self.squares += 1;
-                }
-            }
-        }
-    }
-}
-
 // idea for tomorrow:
 // bend them and make Ls of different sizes.
 // 2 -> .. and .
@@ -184,42 +124,71 @@ impl Partners {
 // could following this sort of clockwise motion from one place to the next be a way to sort of walk the square? We'd still have
 // a hell of a lot of combos to try with doing each corner then walking out and then folding to see if hit a ground to continue
 
-fn is_rotated_square(map: &Map, p: (usize, usize), size: usize) -> bool {
-    let tl = map.get(p.0).and_then(|v| v.get(p.1));
-    let bl = map.get(p.0 + size).and_then(|v| v.get(p.1));
-    let tr = map.get(p.0).and_then(|v| v.get(p.1 + size));
-    let br = map.get(p.0 + size).and_then(|v| v.get(p.1 + size));
-    match (tl, tr, bl, br) {
-        (Some(Tile::Square), Some(Tile::Square), Some(Tile::Square), Some(Tile::Square)) => true,
-        _ => false,
+fn is_rotated_square(map: &Map, p: (usize, usize), size: usize) -> usize {
+    let Some(tl) = map.get(p.0).and_then(|v| v.get(p.1)) else {
+        return 0;
+    };
+    if *tl == Tile::Ground {
+        return 0;
     }
+    let mut squares = 0;
+    let max_size = size;
+    for size in 1..max_size {
+        for width in 1..size {
+            let height = size - width;
+            if height == 0 {
+                continue;
+            }
+            let tr_r = p.0 + height;
+            let tr_c = p.1 + width;
+            // eprintln!("check 1 {:?}", (size, tr_r, tr_c));
+            let Some(Tile::Square) = map.get(tr_r).and_then(|v| v.get(tr_c)) else {
+                continue;
+            };
+            let br_r = tr_r + width;
+            let br_c = tr_c as isize - height as isize;
+            if br_c < 0 {
+                continue;
+            }
+            let br_c = br_c as usize;
+            let Some(Tile::Square) = map.get(br_r).and_then(|v| v.get(br_c)) else {
+                continue;
+            };
+            let bl_r = br_r as isize - height as isize;
+            let bl_c = br_c as isize - width as isize;
+            if bl_c < 0 || bl_r < 0 {
+                continue;
+            }
+            let bl_r = bl_r as usize;
+            let bl_c = bl_c as usize;
+            let Some(Tile::Square) = map.get(bl_r).and_then(|v| v.get(bl_c)) else {
+                continue;
+            };
+            squares += 1
+        }
+    }
+    squares
 }
 
 fn part2(raw_data: &str) -> usize {
     let map = get_map(raw_data);
-    let points: Vec<Point> = map
-        .into_iter()
-        .enumerate()
-        .flat_map(|(r, row)| {
-            row.into_iter()
-                .enumerate()
-                .filter_map(move |(c, tile)| match tile {
-                    Tile::Ground => Some((r as isize, c as isize)),
-                    _ => None,
-                })
-        })
-        .collect();
-    let mut potentials: Vec<_> = (0..points.len())
-        .map(|i| Partners {
-            tl_corner: points[i].clone(),
-            partners: points.clone(),
-            squares: 0,
-        })
-        .collect();
+    let total_rows = map.len();
     let mut squares = 0;
-    for possible_square in potentials.iter_mut() {
-        possible_square.constrain();
-        squares += possible_square.count_squares();
+    for (r, row) in map.iter().enumerate() {
+        let total_cols = row.len();
+        for (c, tile) in row.iter().enumerate() {
+            if *tile == Tile::Ground {
+                continue;
+            }
+            let max_size = total_cols.saturating_sub(c);
+            for s in 1..max_size {
+                if is_square(&map, (r, c), s) {
+                    squares += 1;
+                }
+            }
+            let max_size = total_rows + total_cols.saturating_sub(c);
+            squares += is_rotated_square(&map, (r, c), max_size);
+        }
     }
     squares
 }
@@ -312,3 +281,5 @@ mod tests2 {
         );
     }
 }
+// too high 17907
+// too high 7334
