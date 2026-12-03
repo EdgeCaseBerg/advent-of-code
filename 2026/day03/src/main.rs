@@ -2,7 +2,7 @@ use std::fs;
 
 fn main() {
     let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
-    part1(&raw_data);
+    eprintln!("p1 squares: {}", part1(&raw_data));
     part2(&raw_data);
 }
 
@@ -59,7 +59,6 @@ fn part1(raw_data: &str) -> usize {
             }
         }
     }
-    eprintln!("squares: {}", squares);
     squares
 }
 
