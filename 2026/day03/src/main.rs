@@ -3,7 +3,7 @@ use std::fs;
 fn main() {
     let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
     eprintln!("p1 squares: {}", part1(&raw_data));
-    part2(&raw_data);
+    eprintln!("p2 squares: {}", part2(&raw_data));
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
@@ -101,7 +101,7 @@ mod tests {
         );
     }
 }
-fn part2(raw_data: &str) {
+fn part2(raw_data: &str) -> usize {
     todo!();
 }
 
