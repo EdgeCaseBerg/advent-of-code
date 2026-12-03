@@ -141,7 +141,6 @@ fn is_rotated_square(map: &Map, p: (usize, usize), size: usize) -> usize {
             }
             let tr_r = p.0 + height;
             let tr_c = p.1 + width;
-            // eprintln!("check 1 {:?}", (size, tr_r, tr_c));
             let Some(Tile::Square) = map.get(tr_r).and_then(|v| v.get(tr_c)) else {
                 continue;
             };
