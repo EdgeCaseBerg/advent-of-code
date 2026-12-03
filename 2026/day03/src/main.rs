@@ -162,6 +162,39 @@ impl Partners {
     }
 }
 
+// idea for tomorrow:
+// bend them and make Ls of different sizes.
+// 2 -> .. and .
+//             .
+// but 3 -> ... and .. and .  and .
+//                   .     ..     .
+//                                .
+// I suppose? all the sides of a square should be the same size/shape when rotated to on at least two ways.
+// there's also the obseration here
+//
+// ....#..
+// .......
+// #......
+// .......
+// ......#
+// .......
+// ..#....
+//
+// if you travel from one to the next you go 2 over, 4 down, then 2 down, 4 over then 2 over and 4 up, then 2 up and 4 over.
+// could following this sort of clockwise motion from one place to the next be a way to sort of walk the square? We'd still have
+// a hell of a lot of combos to try with doing each corner then walking out and then folding to see if hit a ground to continue
+
+fn is_rotated_square(map: &Map, p: (usize, usize), size: usize) -> bool {
+    let tl = map.get(p.0).and_then(|v| v.get(p.1));
+    let bl = map.get(p.0 + size).and_then(|v| v.get(p.1));
+    let tr = map.get(p.0).and_then(|v| v.get(p.1 + size));
+    let br = map.get(p.0 + size).and_then(|v| v.get(p.1 + size));
+    match (tl, tr, bl, br) {
+        (Some(Tile::Square), Some(Tile::Square), Some(Tile::Square), Some(Tile::Square)) => true,
+        _ => false,
+    }
+}
+
 fn part2(raw_data: &str) -> usize {
     let map = get_map(raw_data);
     let points: Vec<Point> = map
@@ -266,14 +299,16 @@ mod tests2 {
         );
         assert_eq!(
             196,
-            part2("#######
+            part2(
+                "#######
 #######
 #######
 #######
 #######
 #######
 #######
-")
+"
+            )
         );
     }
 }
