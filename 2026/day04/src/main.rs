@@ -1,5 +1,19 @@
 use std::fs;
 
+fn main() {
+    let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
+    eprintln!("p1: {}", part1(&raw_data));
+    eprintln!("p2: {}", part2(&raw_data));
+    eprintln!("p1: {}", part1_enum_fun(&raw_data));
+    eprintln!("p2: {}", part2_enum_fun(&raw_data));
+}
+fn part1(input: &str) -> usize {
+    input.lines().map(minimal).sum()
+}
+fn part2(input: &str) -> usize {
+    minimal(&input.replace('\n', ""))
+}
+
 // bitmask my beloved
 fn color_bitmask(c: char) -> u8 {
     match c {
@@ -65,18 +79,6 @@ fn minimal(line: &str) -> usize {
         .unwrap()
 }
 
-fn part1(input: &str) -> usize {
-    input.lines().map(minimal).sum()
-}
-fn part2(input: &str) -> usize {
-    minimal(&input.replace('\n', ""))
-}
-fn main() {
-    let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
-    eprintln!("p1: {}", part1(&raw_data));
-    eprintln!("p2: {}", part2(&raw_data));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,4 +106,117 @@ mod tests {
     fn example6() {
         assert_eq!(1, part1("???"));
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Codes {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+    Unknown,
+}
+
+struct Barcode {
+    codes: Vec<Codes>,
+}
+
+impl Barcode {
+    fn len(&self) -> usize {
+        self.codes.len()
+    }
+    fn chunk(&self, size: usize) -> std::slice::Chunks<Codes> {
+        self.codes.chunks(size)
+    }
+}
+
+fn read_barcodes(raw_data: &str) -> Vec<Barcode> {
+    raw_data
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|line| Barcode {
+            codes: line
+                .chars()
+                .filter_map(|c| match c {
+                    'r' => Some(Codes::Red),
+                    'o' => Some(Codes::Orange),
+                    'y' => Some(Codes::Yellow),
+                    'g' => Some(Codes::Green),
+                    'b' => Some(Codes::Blue),
+                    'v' => Some(Codes::Violet),
+                    '?' => Some(Codes::Unknown),
+                    _ => None,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn required_instructions(barcode: Barcode) -> usize {
+    let max_pattern_size = barcode.len();
+    let barcode_length = barcode.len();
+    for n in 1..max_pattern_size {
+        let mut affixed = vec![Codes::Unknown; n];
+        let mut failed = false;
+        'outer: for chunk in barcode.chunk(n) {
+            for i in 0..chunk.len() {
+                // the pattern is open, we may fill it (with a fixed point or another unknown)
+                if affixed[i] == Codes::Unknown {
+                    affixed[i] = chunk[i];
+                }
+                if chunk[i] != Codes::Unknown && affixed[i] != chunk[i] {
+                    // this is not acceptable the pattern fails
+                    failed = true;
+                    break 'outer;
+                } else {
+                    // this is acceptable. the pattern matches
+                }
+            }
+        }
+        if !failed {
+            return n;
+        }
+    }
+    return 1;
+}
+
+fn part1_enum_fun(raw_data: &str) -> usize {
+    let barcodes = read_barcodes(raw_data);
+    barcodes.into_iter().map(|b| required_instructions(b)).sum()
+}
+
+#[cfg(test)]
+mod tests_enums {
+    use super::*;
+    #[test]
+    fn example1() {
+        assert_eq!(3, part1_enum_fun("rgbrgbrgbr"));
+    }
+    #[test]
+    fn example2() {
+        assert_eq!(2, part1_enum_fun("?rv"));
+    }
+    #[test]
+    fn example3() {
+        assert_eq!(5, part1_enum_fun("o??v???y"));
+    }
+    #[test]
+    fn example4() {
+        assert_eq!(4, part1_enum_fun("??bg?v??"));
+    }
+    #[test]
+    fn example5() {
+        assert_eq!(1, part1_enum_fun("??b?????"));
+    }
+    #[test]
+    fn example6() {
+        assert_eq!(1, part1_enum_fun("???"));
+    }
+}
+
+fn part2_enum_fun(raw_data: &str) -> usize {
+    let barcodes = read_barcodes(&raw_data.replace("\n", ""));
+    barcodes.into_iter().map(|b| required_instructions(b)).sum()
 }
