@@ -160,7 +160,7 @@ impl Barcode {
     fn len(&self) -> usize {
         self.codes.len()
     }
-    fn chunk(&self, size: usize) -> std::slice::Chunks<Codes> {
+    fn chunk(&self, size: usize) -> std::slice::Chunks<'_, Codes> {
         self.codes.chunks(size)
     }
 }
@@ -189,7 +189,6 @@ fn read_barcodes(raw_data: &str) -> Vec<Barcode> {
 
 fn required_instructions(barcode: Barcode) -> usize {
     let max_pattern_size = barcode.len();
-    let barcode_length = barcode.len();
     for n in 1..max_pattern_size {
         let mut affixed = vec![Codes::Unknown; n];
         let mut failed = false;
