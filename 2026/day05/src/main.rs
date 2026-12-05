@@ -57,7 +57,13 @@ impl Microwave {
                     .replace(&String::from(this), &String::from(that));
             }
             Button::Octal => {}
-            Button::Bksp => {}
+            Button::Bksp => {
+                if self.display.len() == 1 {
+                    self.display = "0".to_owned();
+                } else {
+                    self.display.pop();
+                }
+            }
         }
     }
 }
@@ -98,5 +104,14 @@ mod tests {
         m.display = "0".to_owned();
         m.press(Button::Replace('0', '8'));
         assert_eq!("8", m.display);
+    }
+    #[test]
+    fn backspace() {
+        let mut m = Microwave::default();
+        m.display = "26".to_owned();
+        m.press(Button::Bksp);
+        assert_eq!("2", m.display);
+        m.press(Button::Bksp);
+        assert_eq!("0", m.display);
     }
 }
