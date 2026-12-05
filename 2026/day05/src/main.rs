@@ -43,7 +43,10 @@ impl Microwave {
                     self.display.push(digit);
                 }
             }
-            Button::Mult(number) => {}
+            Button::Mult(number) => {
+                let v: usize = self.display.parse().expect("mult broke");
+                self.display = format!("{}", v * number);
+            }
             Button::Divide(number) => {}
             Button::Replace(this, that) => {}
             Button::Octal => {}
@@ -56,9 +59,18 @@ impl Microwave {
 mod tests {
     use super::*;
     #[test]
-    fn example1() {
+    fn append() {
         let mut m = Microwave::default();
         m.press(Button::Append('1'));
         assert_eq!("1", m.display);
+    }
+    #[test]
+    fn multiply() {
+        let mut m = Microwave::default();
+        m.press(Button::Mult(11));
+        assert_eq!("0", m.display);
+        m.display = "123".to_owned();
+        m.press(Button::Mult(11));
+        assert_eq!("1353", m.display);
     }
 }
