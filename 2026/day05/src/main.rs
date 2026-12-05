@@ -51,7 +51,11 @@ impl Microwave {
                 let v: usize = self.display.parse().expect("mult broke");
                 self.display = format!("{}", v / number);
             }
-            Button::Replace(this, that) => {}
+            Button::Replace(this, that) => {
+                self.display = self
+                    .display
+                    .replace(&String::from(this), &String::from(that));
+            }
             Button::Octal => {}
             Button::Bksp => {}
         }
@@ -84,5 +88,15 @@ mod tests {
         assert_eq!("16", m.display);
         m.press(Button::Divide(7));
         assert_eq!("2", m.display);
+    }
+    #[test]
+    fn replace() {
+        let mut m = Microwave::default();
+        m.display = "101".to_owned();
+        m.press(Button::Replace('1', '8'));
+        assert_eq!("808", m.display);
+        m.display = "0".to_owned();
+        m.press(Button::Replace('0', '8'));
+        assert_eq!("8", m.display);
     }
 }
