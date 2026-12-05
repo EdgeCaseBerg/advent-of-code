@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 
 fn main() {
@@ -7,7 +8,21 @@ fn main() {
 }
 fn part1(input: &str) -> usize {
     let buttons = parse_buttons(input);
-    0
+    let mut distinct_values = HashSet::new();
+    for i in 0..buttons.len() {
+        let mut m = Microwave::default();
+        m.press(buttons[i]);
+        for j in 0..buttons.len() {
+            let mut n = m.clone();
+            n.press(buttons[j]);
+            for k in 0..buttons.len() {
+                let mut o = n.clone();
+                o.press(buttons[k]);
+                distinct_values.insert(o.value());
+            }
+        }
+    }
+    distinct_values.iter().sum()
 }
 fn part2(input: &str) -> usize {
     0
@@ -46,6 +61,7 @@ fn parse_buttons(raw_data: &str) -> Vec<Button> {
         .collect()
 }
 
+#[derive(Debug, Copy, Clone)]
 enum Button {
     Append(char),
     Mult(usize),
@@ -55,6 +71,7 @@ enum Button {
     Bksp,
 }
 
+#[derive(Debug, Clone)]
 struct Microwave {
     display: String,
 }
@@ -68,6 +85,9 @@ impl Default for Microwave {
 }
 
 impl Microwave {
+    fn value(&self) -> usize {
+        self.display.parse().expect("bad display value")
+    }
     fn press(&mut self, b: Button) {
         match b {
             Button::Append(digit) => {
