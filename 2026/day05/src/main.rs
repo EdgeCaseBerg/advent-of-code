@@ -93,13 +93,16 @@ impl Microwave {
             Button::Append(digit) => {
                 if self.display == "0" {
                     self.display = String::from(digit);
-                } else {
+                } else if self.display.len() < 4 {
                     self.display.push(digit);
                 }
             }
             Button::Mult(number) => {
                 let v: usize = self.display.parse().expect("mult broke");
-                self.display = format!("{}", v * number);
+                let tmp = format!("{}", v * number);
+                if tmp.len() < 5 {
+                    self.display = tmp;
+                }
             }
             Button::Divide(number) => {
                 let v: usize = self.display.parse().expect("mult broke");
@@ -112,7 +115,10 @@ impl Microwave {
             }
             Button::Octal => {
                 let v: usize = self.display.parse().expect("octal broke");
-                self.display = format!("{:o}", v);
+                let tmp = format!("{:o}", v);
+                if tmp.len() < 5 {
+                    self.display = tmp;
+                }
             }
             Button::Bksp => {
                 if self.display.len() == 1 {
@@ -179,5 +185,21 @@ mod tests {
         assert_eq!("173", m.display);
         m.press(Button::Octal);
         assert_eq!("255", m.display);
+    }
+    #[test]
+    fn safety_feature() {
+        let mut m = Microwave::default();
+        m.press(Button::Append('1'));
+        assert_eq!("1", m.display);
+        m.press(Button::Append('1'));
+        assert_eq!("11", m.display);
+        m.press(Button::Append('1'));
+        assert_eq!("111", m.display);
+        m.press(Button::Append('1'));
+        assert_eq!("1111", m.display);
+        m.press(Button::Append('2'));
+        assert_eq!("1111", m.display);
+        m.press(Button::Mult(10));
+        assert_eq!("1111", m.display);
     }
 }
