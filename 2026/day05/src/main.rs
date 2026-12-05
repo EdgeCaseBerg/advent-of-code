@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::fs;
 
 fn main() {
@@ -25,20 +26,42 @@ fn part1(input: &str) -> usize {
     distinct_values.iter().sum()
 }
 fn part2(input: &str) -> usize {
-    let trie = GenericTrie::<Button>::new();
-    let buttons = parse_buttons(input);
+    // let trie = GenericTrie::<Button>::new();
     // Rough idea in my head right now is:
     // BFS button presses, if the button doesnt cause a change the path is dead so you can stop searching it.
     // store the paths into the Trie for future retrieval once we've dead-ended everywhere. If you reach a display that's
     // already in the seen set, then its also a dead end. So two conditions for stopping a search. This feels like a dynamic
     // programming problem to avoid combinatorial explosions and the lenght of the universe type issues
-    0
+    let buttons = parse_buttons(input);
+    let mut paths: VecDeque<_> = buttons
+        .clone()
+        .into_iter()
+        .map(|b| (Microwave::default(), vec![b]))
+        .collect();
+    let mut seen_displays = HashSet::new();
+    while let Some((m, path)) = paths.pop_front() {
+        let button = path[path.len() - 1];
+        match causes_change(&m, button) {
+            (true, new_state) if !seen_displays.contains(&new_state.value()) => {
+                seen_displays.insert(new_state.value());
+                for new_btn in &buttons {
+                    let mut new_path = path.clone();
+                    new_path.push(new_btn.clone());
+                    paths.push_back((new_state.clone(), new_path));
+                }
+            }
+            _ => {
+                // terminal state.
+            }
+        }
+    }
+    seen_displays.iter().sum()
 }
 
-fn causes_change(m: Microwave, b: Button) -> bool {
+fn causes_change(m: &Microwave, b: Button) -> (bool, Microwave) {
     let mut n = m.clone();
     n.press(b);
-    n.display != m.display
+    (n.display != m.display, n)
 }
 
 fn parse_buttons(raw_data: &str) -> Vec<Button> {
