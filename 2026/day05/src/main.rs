@@ -56,7 +56,10 @@ impl Microwave {
                     .display
                     .replace(&String::from(this), &String::from(that));
             }
-            Button::Octal => {}
+            Button::Octal => {
+                let v: usize = self.display.parse().expect("octal broke");
+                self.display = format!("{:o}", v);
+            }
             Button::Bksp => {
                 if self.display.len() == 1 {
                     self.display = "0".to_owned();
@@ -113,5 +116,14 @@ mod tests {
         assert_eq!("2", m.display);
         m.press(Button::Bksp);
         assert_eq!("0", m.display);
+    }
+    #[test]
+    fn octal() {
+        let mut m = Microwave::default();
+        m.display = "123".to_owned();
+        m.press(Button::Octal);
+        assert_eq!("173", m.display);
+        m.press(Button::Octal);
+        assert_eq!("255", m.display);
     }
 }
