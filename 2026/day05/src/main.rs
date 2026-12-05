@@ -6,10 +6,44 @@ fn main() {
     eprintln!("p2: {}", part2(&raw_data));
 }
 fn part1(input: &str) -> usize {
+    let buttons = parse_buttons(input);
     0
 }
 fn part2(input: &str) -> usize {
     0
+}
+
+fn parse_buttons(raw_data: &str) -> Vec<Button> {
+    // [9] [*9] [/2] [1->9] [oct] [bksp]
+    raw_data
+        .split(" ")
+        .map(|inside| {
+            let cmd = inside.replace("[", "").replace("]", "");
+            if cmd.contains("->") {
+                let this_and_that: Vec<_> = cmd.split("->").collect();
+                let first = this_and_that[0]
+                    .chars()
+                    .next()
+                    .expect("first replace missing a char");
+                let second = this_and_that[1]
+                    .chars()
+                    .next()
+                    .expect("first replace missing a char");
+                Button::Replace(first, second)
+            } else {
+                match cmd.chars().nth(0).expect("empty cmd") {
+                    '/' => Button::Divide(cmd[1..].parse().expect("cant parse number for divide")),
+                    '*' => Button::Mult(cmd[1..].parse().expect("cant parse number for mult")),
+                    '0'..='9' => Button::Append(cmd.parse().expect("cant parse number for append")),
+                    'b' => Button::Bksp,
+                    'o' => Button::Octal,
+                    _ => {
+                        todo!()
+                    }
+                }
+            }
+        })
+        .collect()
 }
 
 enum Button {
