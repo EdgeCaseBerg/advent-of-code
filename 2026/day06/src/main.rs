@@ -5,14 +5,15 @@ use std::fs;
 
 fn main() {
     let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
-    eprintln!("p1: {}", part1(&raw_data));
-    eprintln!("p2: {}", part2(&raw_data));
+    let (answer, matrix) = part1(&raw_data);
+    eprintln!("p1: {}", answer);
+    eprintln!("p2: {:?}", part2(matrix));
 }
 // notable:
 // large, SQUARE grid of lights
 // each light is connected ORTHOGONALLY
 
-fn part1(input: &str) -> usize {
+fn part1(input: &str) -> (usize, Matrix) {
     // let adjacency_list = parse(input);
     // for info in adjacency_list.iter() {
     //     for connection in &info.connections {
@@ -234,10 +235,8 @@ fn part1(input: &str) -> usize {
     }
     // print_matrix(&matrix);
     // finally return the middle point
-    matrix[length / 2][length / 2].unwrap().0
-}
-fn part2(input: &str) -> usize {
-    0
+    let middle = matrix[length / 2][length / 2].unwrap().0;
+    (middle, matrix)
 }
 // 1297 too low...
 #[derive(Copy, Clone, PartialEq, Eq, Default, Hash, Debug)]
@@ -311,8 +310,108 @@ mod tests {
 3-1
 8-3
 ";
-        assert_eq!(6, part1(&example));
+        assert_eq!(6, part1(&example).0);
     }
+}
+
+fn part2(matrix: Matrix) -> (usize, usize) {
+    let new_placement_1 = (Id(1), (47, 30));
+    let new_placement_2 = (Id(2), (29, 59));
+    let new_placement_3 = (Id(3), (56, 35));
+    let mut placements = vec![];
+    let target_id = Id(2026);
+    let mut target = None;
+    for (r, row) in matrix.iter().enumerate() {
+        for (c, col) in row.iter().enumerate() {
+            for (id, new) in [new_placement_1, new_placement_2, new_placement_3] {
+                if *col == Some(id) {
+                    let p = Placement {
+                        id,
+                        original: (r, c),
+                        new,
+                    };
+                    placements.push(p);
+                }
+            }
+            if *col == Some(target_id) {
+                target = Some((r, c));
+            }
+        }
+    }
+    placements.iter().for_each(|placement| {
+        eprintln!("{:?}", placement);
+    });
+    let new_position = laziness(placements, target.unwrap());
+    /*
+    x, y is regular coordinates.
+    u, v is transformed coordinates
+    u=ax+by+tx
+    v=cx+dy+ty.
+    [u] = [a b tx] [x]
+    [v] = [c d ty] [y]
+    [1] = [0 0 1 ] [1]
+    */
+
+    new_position
+}
+
+use nalgebra::{SMatrix, SVector};
+fn laziness(placements: Vec<Placement>, desired: (usize, usize)) -> (usize, usize) {
+    // Replace these with your corresponding points.
+    let source = [
+        placements[0].original,
+        placements[1].original,
+        placements[2].original,
+    ];
+
+    let destination = [placements[0].new, placements[1].new, placements[2].new];
+
+    // A * parameters = b
+    // parameters are [a, b, c, d, tx, ty]
+    let mut matrix = SMatrix::<f64, 6, 6>::zeros();
+    let mut values = SVector::<f64, 6>::zeros();
+
+    for i in 0..3 {
+        let (x, y) = source[i];
+        let (u, v) = destination[i];
+
+        // u = a*x + b*y + tx
+        matrix[(2 * i, 0)] = x as f64;
+        matrix[(2 * i, 1)] = y as f64;
+        matrix[(2 * i, 4)] = 1.0;
+        values[2 * i] = u as f64;
+
+        // v = c*x + d*y + ty
+        matrix[(2 * i + 1, 2)] = x as f64;
+        matrix[(2 * i + 1, 3)] = y as f64;
+        matrix[(2 * i + 1, 5)] = 1.0;
+        values[2 * i + 1] = v as f64;
+    }
+
+    let Some(p) = matrix.lu().solve(&values) else {
+        eprintln!("Could not solve: the source points may be collinear.");
+        panic!("oh no");
+    };
+
+    let [a, b, c, d, tx, ty] = p.as_slice() else {
+        unreachable!()
+    };
+
+    println!("Transformation matrix:");
+    println!("[[{a}, {b}, {tx}],");
+    println!(" [{c}, {d}, {ty}],");
+    println!(" [0, 0, 1]]");
+    let (x, y) = desired;
+    let u = p[0] * x as f64 + p[1] * y as f64 + p[4];
+    let v = p[2] * x as f64 + p[3] * y as f64 + p[5];
+    (u as usize, v as usize)
+}
+
+#[derive(Debug, Clone)]
+struct Placement {
+    id: Id,
+    original: (usize, usize),
+    new: (usize, usize),
 }
 
 // lifted from from https://idiomatic-rust-snippets.org/algorithms/graph/shortest-path.html
