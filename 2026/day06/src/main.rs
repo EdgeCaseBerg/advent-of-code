@@ -107,12 +107,13 @@ fn part1(input: &str) -> usize {
     eprintln!("{:?}", corners);
     let tl_distances = dijkstra(&edges[..], corners[0].0);
     // the shortest path from corner to corner is a straight line, so +1 to get the full size of the matrix and avoid index out of bound bs
-    let mut matrix = empty_matrix(tl_distances[corners[1].0] + 1);
+    let mut matrix = empty_matrix(tl_distances[corners[1].0] + 2);
     let mut sorted_corners: Vec<_> = corners
         .iter()
         .map(|corner| (corner, tl_distances[corner.0]))
         .collect();
     sorted_corners.sort_by_key(|t| t.1);
+    eprintln!("{:?}", sorted_corners);
     let length = tl_distances[sorted_corners[1].0.0]; // the farthest corner is the diagonal so we want index 1 or 2 to avoid 0 and that
     // we can now place two KNOWN positions into the grid.
     matrix[0][length] = Some(**sorted_corners[0].0);
@@ -121,6 +122,9 @@ fn part1(input: &str) -> usize {
     // we don't known which position the other two corners go yet
     // as, since its a square, they'll of course be equidistance from both placed corners.
     // to sort out
+    // if we take the distances from our "tl" corner to one of the nearby corners
+    // it's all in manhattan,
+    let near_size_distances = dijkstra(&edges[..], sorted_corners[1].0.0);
 
     eprintln!("corners: {:?}", corners);
     let mut q = VecDeque::from([(*corners[0], (0, 0))]);
@@ -133,9 +137,13 @@ fn part1(input: &str) -> usize {
             .iter()
             .filter(|c| !already_placed.contains(*c))
             .collect();
+        if already_placed.contains(&node) {
+            continue;
+        }
         already_placed.insert(node);
         // the neighbors only share 1 other node.
         let mut shared: HashSet<_> = to_place
+            .clone()
             .into_iter()
             .map(|neigbor| aj.get(neigbor).unwrap().clone())
             .reduce(|set1, set2| {
@@ -148,17 +156,62 @@ fn part1(input: &str) -> usize {
             })
             .unwrap();
         shared.remove(&node);
-        assert_eq!(1, shared.len());
+        if shared.len() != 1 {
+            continue;
+        }
+        assert_eq!(
+            1,
+            shared.len(),
+            "{:?}",
+            (node, connections, position, shared)
+        );
         let to_place_diagonally = shared.iter().next().unwrap();
         matrix[r + 1][c + 1] = Some(*to_place_diagonally);
         // and then if you take that newly placed node, each neighbor and the existing node
         // we're on, only overlaps in one space as well:
-        // let diag_connections: HashSet<Id> = aj.get(to_place_diagonally).unwrap().iter().collect();
-        // let to_the_right diag_connections.intersection(connections).collect();
-        // except.. wait.. they overlap in two places, and I still can't decide if one is right or below..
+        let mut right_and_bottom = to_place.clone();
+        right_and_bottom.sort_by_key(|neighbor| near_size_distances[neighbor.0]);
+        if right_and_bottom.len() != 2 {
+            continue;
+        }
+        let right = right_and_bottom[0];
+        let bottom = right_and_bottom[1];
+        // This will form part of our "wall" in the next round. but now we need to decide how to place
+        // the bottom and right, and to do that we can use the distances from the near edge. As long as
+        // we're consistent, it doesn't _really_ matter which corner and potentially if we get the near edge 'wrong'
+        // and it doesn't actually connect then they can just be swapped. They don't really matter that much for the purpose
+        // of finding a midpoint
+        match matrix[r][c + 1] {
+            None => {
+                matrix[r][c + 1] = Some(*right);
+            }
+            Some(already_there) => {
+                // eprintln!(
+                //     "should check if this is correct or not: {:?}",
+                //     (already_there, right)
+                // );
+            }
+        }
+
+        match matrix[r + 1][c] {
+            None => {
+                matrix[r + 1][c] = Some(*bottom);
+            }
+            Some(already_there) => {
+                // eprintln!(
+                //     "should check if this is correct or not: {:?}",
+                //     (already_there, bottom)
+                // );
+            }
+        }
+        // then finally. Add the right and the bottom nodes to the queue so we can think about them next.
+        // Because we've filled in this space and the one to the +1 +1 from us,
+        q.push_back((*right, (r, c + 1)));
+        q.push_back((*bottom, (r + 1, c)));
     }
-    print_matrix(&matrix);
-    0
+    // print_matrix(&matrix);
+    // finally return the middle point
+    matrix[length / 2][length / 2].unwrap().0
 }
 fn part2(input: &str) -> usize {
     0
