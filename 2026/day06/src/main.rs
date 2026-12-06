@@ -127,10 +127,15 @@ fn part1(input: &str) -> usize {
     let near_size_distances = dijkstra(&edges[..], sorted_corners[1].0.0);
 
     eprintln!("corners: {:?}", corners);
+    // now we start in the corner, an then begin placing tiles down with our known constraints in the general
+    // direction of another corner.
     let mut q = VecDeque::from([(*corners[0], (0, 0))]);
     let mut already_placed = HashSet::new();
+    // Top left seed.
     matrix[0][0] = Some(*corners[0]);
     while let Some((node, position)) = q.pop_front() {
+        // there will be 2 nodes to our right and left that we haven't placed
+        // most of the time:
         let connections = aj.get(&node).unwrap();
         let (r, c) = position;
         let to_place: Vec<_> = connections
@@ -141,7 +146,11 @@ fn part1(input: &str) -> usize {
             continue;
         }
         already_placed.insert(node);
-        // the neighbors only share 1 other node.
+        // Our own neighbors only share 1 other node. diagonally away from us
+        // ■■□□□□□□□□□□□□□□
+        // ■□□□□□□□□□□□□□□□ <-- 2nd columnh here is our diag
+        // □□□□□□□□□□□□□□□□
+        //
         let mut shared: HashSet<_> = to_place
             .clone()
             .into_iter()
@@ -156,9 +165,12 @@ fn part1(input: &str) -> usize {
             })
             .unwrap();
         shared.remove(&node);
+        // When we hit a corner, we get more than  1 shared node, but we already have the corners
+        // so no one cares and we skip
         if shared.len() != 1 {
             continue;
         }
+        // this assert is how I found the corner issue
         assert_eq!(
             1,
             shared.len(),
@@ -169,6 +181,11 @@ fn part1(input: &str) -> usize {
         matrix[r + 1][c + 1] = Some(*to_place_diagonally);
         // and then if you take that newly placed node, each neighbor and the existing node
         // we're on, only overlaps in one space as well:
+        // Our own neighbors only share 1 other node. diagonally away from us
+        // ■r□□□□□□□□□□□□□□
+        // b■□□□□□□□□□□□□□□ <-- 2nd columnh here is our diag
+        // □□□□□□□□□□□□□□□□
+        //
         let mut right_and_bottom = to_place.clone();
         right_and_bottom.sort_by_key(|neighbor| near_size_distances[neighbor.0]);
         if right_and_bottom.len() != 2 {
@@ -180,7 +197,13 @@ fn part1(input: &str) -> usize {
         // the bottom and right, and to do that we can use the distances from the near edge. As long as
         // we're consistent, it doesn't _really_ matter which corner and potentially if we get the near edge 'wrong'
         // and it doesn't actually connect then they can just be swapped. They don't really matter that much for the purpose
-        // of finding a midpoint
+        // of finding a midpoint but for understanding consider the distance from highlighted corners to b vs r
+        // ■r□□□□□□
+        // b□□□□□□□ <-- distance from b to bottom ■ is 3, but from ■ to 3 is more, so we can tell which is nearer to us
+        // □□□□□□□□
+        // □□□□□□□□
+        // ■□□□□□□□
+        // and so we can use that to bias towards one corner over the other. doing the right first:
         match matrix[r][c + 1] {
             None => {
                 matrix[r][c + 1] = Some(*right);
