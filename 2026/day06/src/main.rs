@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::fs;
@@ -58,7 +59,8 @@ fn part1(input: &str) -> usize {
     // if I iterate again (across all terminal nodes) then I can only find ONE path of that length.
     // which suggest that these two are maximally distance from each other... but that doesn't mean they're
     // orthogonal or opposite in the grid itself.
-    // So we're still kind of at square one here.
+    // So we're still kind of at square one here. I wonder if we counted how many times we travel through each
+    // node, if we'd find the center point to be the most traveled through?
 
     eprintln!("Potential starting nodes {}", terminals.len());
     eprintln!("Potential size of grid side? {}", terminals.len() / 4);
@@ -87,11 +89,12 @@ fn part1(input: &str) -> usize {
             }
         }
     }
-    // from to is just one POSSIBLE one.
+    // from to is just one POSSIBLE one?
     eprintln!(
         "longest path length is {:?}",
         (longest_path_length, from_to)
     );
+    // but actually shows just one path of that length...
     for t in &terminals {
         let distances = dijkstra(&edges[..], t.id.0);
         //  shortest path to each node
@@ -102,29 +105,44 @@ fn part1(input: &str) -> usize {
         }
     }
 
-    // let distances = dijkstra(&edges[..], terminals.id.0);
-    // // Print the shortest path to each node
-    // for (i, d) in distances.iter().enumerate() {
-    //     if *d == usize::MAX {
-    //         continue;
-    //     }
-
-    //     println!(
-    //         "The shortest path from node {} to node {} is {}",
-    //         start_node, i, d
-    //     );
-    // }
-    // eprintln!("From {:?}", (terminals[0].id.0, &edges[463]));
-
+    let mut stepped_on: HashMap<Id, usize> = HashMap::new();
+    for start in terminals {
+        let mut seen = HashSet::new();
+        let mut q = VecDeque::new();
+        q.push_back(start.id);
+        while let Some(node) = q.pop_front() {
+            if seen.contains(&node) {
+                continue;
+            }
+            stepped_on
+                .entry(node)
+                .and_modify(|count| *count += 1)
+                .or_insert(1);
+            for connection in adjacency_list.iter().filter(|a| a.is_connected_to(node)) {
+                if seen.contains(&connection.id) {
+                    continue;
+                }
+                q.push_back(connection.id);
+            }
+            for connection in adjacency_list.iter().filter(|a| a.id == node) {
+                for connection in &connection.connections {
+                    if seen.contains(connection) {
+                        continue;
+                    }
+                    q.push_back(*connection);
+                }
+            }
+            seen.insert(node);
+        }
+    }
+    let most_steppd_on = stepped_on.into_iter().max_by_key(|(k, v)| *v);
+    eprintln!("{:?}", most_steppd_on);
     0
 }
 fn part2(input: &str) -> usize {
     0
 }
-
-// fn shortest_path(al: &AdjacencyList, from: Id, to: Id) -> Info {
-
-// }
+// 1297 too low...
 #[derive(Copy, Clone, PartialEq, Eq, Default, Hash, Debug)]
 struct Id(usize);
 #[derive(Clone, PartialEq, Eq, Default, Hash, Debug)]
