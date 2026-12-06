@@ -17,10 +17,31 @@ fn part1(input: &str) -> usize {
     // let corners: Vec<_> = adjacency_list.into_iter().filter(|info| info.size() == 2).collect();
     // corners.into_iter().for_each(|info| { eprintln!("{:?}", info);});
     // prints WAY more than 4, so that idea is shot
+
+    // Q: since we're on a grid, the highest number of connections is 4, right?
+    // let most_connected = adjacency_list.iter().max_by_key(|info| info.size()).unwrap();
+    // let big_connectors: Vec<_> = adjacency_list.iter().filter(|info| info.size() == most_connected.size()).collect();
+    // big_connectors.into_iter().for_each(|info| {eprintln!("{:?}", info);});
+    // Yes, observation: there are 100 of these which is a pretty round number.
+
+    // Q: what is the longest path in the grid?
+    // begets the question of _where do you start walking the grid from?
+    // Q: What are the terminal nodes?
+    let terminals: Vec<_> = adjacency_list
+        .iter()
+        .filter(|info| info.size() == 1)
+        .collect();
+    eprintln!("Potential starting nodes {}", terminals.len());
+    eprintln!("Size of grid size? {}", terminals.len().isqrt());
     0
 }
 fn part2(input: &str) -> usize {
     0
+}
+
+fn longest_path(al: &AdjacencyList) -> Info {
+    assert!(!al.is_empty());
+    todo!();
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Default, Hash, Debug)]
@@ -34,9 +55,13 @@ impl Info {
     fn size(&self) -> usize {
         self.connections.len()
     }
+    fn is_connected_to(&self, id: Id) -> bool {
+        self.connections.contains(&id)
+    }
 }
 
-fn parse(raw_data: &str) -> Vec<Info> {
+type AdjacencyList = Vec<Info>;
+fn parse(raw_data: &str) -> AdjacencyList {
     raw_data
         .lines()
         .filter(|l| !l.is_empty())
