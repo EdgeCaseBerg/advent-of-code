@@ -107,7 +107,7 @@ fn part1(input: &str) -> usize {
     eprintln!("{:?}", corners);
     let tl_distances = dijkstra(&edges[..], corners[0].0);
     // the shortest path from corner to corner is a straight line, so +1 to get the full size of the matrix and avoid index out of bound bs
-    let mut matrix = empty_matrix(tl_distances[corners[1].0]);
+    let mut matrix = empty_matrix(tl_distances[corners[1].0] + 1);
     let mut sorted_corners: Vec<_> = corners
         .iter()
         .map(|corner| (corner, tl_distances[corner.0]))
@@ -115,42 +115,48 @@ fn part1(input: &str) -> usize {
     sorted_corners.sort_by_key(|t| t.1);
     let length = tl_distances[sorted_corners[1].0.0]; // the farthest corner is the diagonal so we want index 1 or 2 to avoid 0 and that
     // we can now place two KNOWN positions into the grid.
-    matrix[0][length - 1] = Some(**sorted_corners[0].0);
-    matrix[length - 1][length - 1] = Some(**sorted_corners[3].0);
+    matrix[0][length] = Some(**sorted_corners[0].0);
+    matrix[length][length] = Some(**sorted_corners[3].0);
 
     // we don't known which position the other two corners go yet
     // as, since its a square, they'll of course be equidistance from both placed corners.
     // to sort out
 
-    // eprintln!("corners: {:?}", corners);
-    // let mut q = VecDeque::from([(*corners[0], (0, 0))]);
-    // let mut already_placed = HashSet::new();
-    // matrix[0][0] = Some(*corners[0]);
-    // fn can_place(m: &mut Matrix, node: &Id, r: usize, c: usize, aj: &HashMap<Id, HashSet<Id>>) -> bool {
-    //     let is_empty = m[r][c].is_none();
-    //     let connections = aj.get(node);
-
-    //     is_empty
-    // };
-    // while let Some((node, position)) = q.pop_front() {
-    //     let connections = aj.get(&node).unwrap();
-    //     let (r, c) = position;
-    //     let to_place: Vec<_> = connections
-    //         .iter()
-    //         .filter(|c| !already_placed.contains(*c))
-    //         .collect();
-    //     already_placed.insert(node);
-    //     for neighbor in to_place {
-    //         // to the right
-    //         if can_place(&mut matrix, neighbor, r, c + 1, &aj) {
-    //             matrix[r][c + 1] = Some(*neighbor);
-    //             q.push_back((*neighbor, (r, c + 1)));
-    //         } else if can_place(&mut matrix, neighbor, r + 1, c, &aj) {
-    //             matrix[r + 1][c] = Some(*neighbor);
-    //             q.push_back((*neighbor, (r + 1, c)));
-    //         }
-    //     }
-    // }
+    eprintln!("corners: {:?}", corners);
+    let mut q = VecDeque::from([(*corners[0], (0, 0))]);
+    let mut already_placed = HashSet::new();
+    matrix[0][0] = Some(*corners[0]);
+    while let Some((node, position)) = q.pop_front() {
+        let connections = aj.get(&node).unwrap();
+        let (r, c) = position;
+        let to_place: Vec<_> = connections
+            .iter()
+            .filter(|c| !already_placed.contains(*c))
+            .collect();
+        already_placed.insert(node);
+        // the neighbors only share 1 other node.
+        let mut shared: HashSet<_> = to_place
+            .into_iter()
+            .map(|neigbor| aj.get(neigbor).unwrap().clone())
+            .reduce(|set1, set2| {
+                let shrunk: Vec<_> = set1.intersection(&set2).collect();
+                let mut h: HashSet<Id> = HashSet::new();
+                shrunk.iter().for_each(|id| {
+                    h.insert(**id);
+                });
+                h
+            })
+            .unwrap();
+        shared.remove(&node);
+        assert_eq!(1, shared.len());
+        let to_place_diagonally = shared.iter().next().unwrap();
+        matrix[r + 1][c + 1] = Some(*to_place_diagonally);
+        // and then if you take that newly placed node, each neighbor and the existing node
+        // we're on, only overlaps in one space as well:
+        // let diag_connections: HashSet<Id> = aj.get(to_place_diagonally).unwrap().iter().collect();
+        // let to_the_right diag_connections.intersection(connections).collect();
+        // except.. wait.. they overlap in two places, and I still can't decide if one is right or below..
+    }
     print_matrix(&matrix);
     0
 }
