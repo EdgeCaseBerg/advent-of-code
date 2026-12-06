@@ -26,12 +26,10 @@ fn part1(input: &str) -> usize {
     distinct_values.iter().sum()
 }
 fn part2(input: &str) -> usize {
-    // let trie = GenericTrie::<Button>::new();
-    // Rough idea in my head right now is:
     // BFS button presses, if the button doesnt cause a change the path is dead so you can stop searching it.
-    // store the paths into the Trie for future retrieval once we've dead-ended everywhere. If you reach a display that's
-    // already in the seen set, then its also a dead end. So two conditions for stopping a search. This feels like a dynamic
-    // programming problem to avoid combinatorial explosions and the lenght of the universe type issues
+    // store the paths If you reach a display that's already in the seen set, then its also a dead end.
+    // So two conditions for stopping a search. This feels like a dynamic programming problem to avoid combinatorial
+    // explosions and the lenght of the universe type issues
     let buttons = parse_buttons(input);
     let mut paths: VecDeque<_> = buttons
         .clone()
@@ -72,6 +70,9 @@ fn parse_buttons(raw_data: &str) -> Vec<Button> {
             let cmd = inside.replace("[", "").replace("]", "");
             if cmd.contains("->") {
                 let this_and_that: Vec<_> = cmd.split("->").collect();
+                // dunno if this is true across all inputs, but mine never had a 2 digit number
+                // so my parsing is just at the char level. Though an example in aoc's problem
+                // description used a 2 digit.
                 let first = this_and_that[0]
                     .chars()
                     .next()
@@ -89,7 +90,7 @@ fn parse_buttons(raw_data: &str) -> Vec<Button> {
                     'b' => Button::Bksp,
                     'o' => Button::Octal,
                     _ => {
-                        todo!()
+                        unreachable!()
                     }
                 }
             }
@@ -237,56 +238,5 @@ mod tests {
         assert_eq!("1111", m.display);
         m.press(Button::Mult(10));
         assert_eq!("1111", m.display);
-    }
-}
-
-use std::collections::HashMap;
-use std::hash::Hash;
-
-#[derive(Debug)]
-pub struct GenericTrie<T: Eq + Hash + Clone> {
-    pub root: GenericTrieNode<T>,
-}
-
-impl<T: Eq + Hash + Clone> GenericTrie<T> {
-    pub fn new() -> GenericTrie<T> {
-        GenericTrie {
-            root: GenericTrieNode::new(),
-        }
-    }
-
-    pub fn insert(&mut self, path: &[T]) {
-        let mut node = &mut self.root;
-        for key in path {
-            node = node.children.entry(key.clone()).or_default()
-        }
-        node.ends_a_word = true;
-    }
-}
-
-impl<T: Eq + Hash + Clone> Default for GenericTrie<T> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[derive(Debug)]
-pub struct GenericTrieNode<T> {
-    pub ends_a_word: bool,
-    pub children: HashMap<T, GenericTrieNode<T>>,
-}
-
-impl<T> GenericTrieNode<T> {
-    pub fn new() -> Self {
-        GenericTrieNode {
-            children: HashMap::new(),
-            ends_a_word: false,
-        }
-    }
-}
-
-impl<T> Default for GenericTrieNode<T> {
-    fn default() -> Self {
-        Self::new()
     }
 }
