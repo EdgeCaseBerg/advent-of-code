@@ -13,7 +13,12 @@ fn main() {
 // each light is connected ORTHOGONALLY
 
 fn part1(input: &str) -> usize {
-    let adjacency_list = parse(input);
+    // let adjacency_list = parse(input);
+    // for info in adjacency_list.iter() {
+    //     for connection in &info.connections {
+    //         eprintln!("{} -> {}", info.id.0, connection.0);
+    //     }
+    // }
     // Q: corners have 2 connections only?
     // let corners: Vec<_> = adjacency_list.into_iter().filter(|info| info.size() == 2).collect();
     // corners.into_iter().for_each(|info| { eprintln!("{:?}", info);});
@@ -28,13 +33,13 @@ fn part1(input: &str) -> usize {
     // Q: what is the longest path in the grid?
     // begets the question of _where do you start walking the grid from?
     // Q: What are the terminal nodes?
-    let terminals: Vec<_> = adjacency_list
-        .iter()
-        .filter(|info| info.size() == 1)
-        .collect();
-    terminals.iter().for_each(|l| {
-        eprintln!("{:?}", l);
-    });
+    // let terminals: Vec<_> = adjacency_list
+    //     .iter()
+    //     .filter(|info| info.size() == 1)
+    //     .collect();
+    // terminals.iter().for_each(|l| {
+    //     eprintln!("{:?}", l);
+    // });
     // Q: is this thing shaped like a star? No. Some terminals connect to a node that connects to 3, some don't
     // Since all connections are orthogonal, then perhaps we need to insert the idea of Up,Down,Left,Right into this world
     // and one makes an assumption and then tries to prove it wrong? Which maybe would be asking if you can find a path
@@ -61,82 +66,12 @@ fn part1(input: &str) -> usize {
     // orthogonal or opposite in the grid itself.
     // So we're still kind of at square one here. I wonder if we counted how many times we travel through each
     // node, if we'd find the center point to be the most traveled through?
-
-    eprintln!("Potential starting nodes {}", terminals.len());
-    eprintln!("Potential size of grid side? {}", terminals.len() / 4);
-
-    let start_node = 0;
-    let mut edges: Vec<_> = (0..10000).map(|i| vec![]).collect();
-    adjacency_list.iter().for_each(|info| {
-        edges[info.id.0] = info
-            .connections
-            .iter()
-            .map(|c| Edge { node: c.0, cost: 1 })
-            .collect()
-    });
-    let mut longest_path_length = 0;
-    let mut from_to = (0, 0);
-    for t in &terminals {
-        let distances = dijkstra(&edges[..], t.id.0);
-        //  shortest path to each node
-        for (i, d) in distances.iter().enumerate() {
-            if *d == usize::MAX {
-                continue;
-            }
-            if *d > longest_path_length {
-                longest_path_length = *d;
-                from_to = (t.id.0, i);
-            }
-        }
-    }
-    // from to is just one POSSIBLE one?
-    eprintln!(
-        "longest path length is {:?}",
-        (longest_path_length, from_to)
-    );
-    // but actually shows just one path of that length...
-    for t in &terminals {
-        let distances = dijkstra(&edges[..], t.id.0);
-        //  shortest path to each node
-        for (i, d) in distances.iter().enumerate() {
-            if *d == longest_path_length {
-                eprintln!("Long path from {:?}", (t.id.0, i));
-            }
-        }
-    }
-
-    let mut stepped_on: HashMap<Id, usize> = HashMap::new();
-    for start in terminals {
-        let mut seen = HashSet::new();
-        let mut q = VecDeque::new();
-        q.push_back(start.id);
-        while let Some(node) = q.pop_front() {
-            if seen.contains(&node) {
-                continue;
-            }
-            stepped_on
-                .entry(node)
-                .and_modify(|count| *count += 1)
-                .or_insert(1);
-            for connection in adjacency_list.iter().filter(|a| a.is_connected_to(node)) {
-                if seen.contains(&connection.id) {
-                    continue;
-                }
-                q.push_back(connection.id);
-            }
-            for connection in adjacency_list.iter().filter(|a| a.id == node) {
-                for connection in &connection.connections {
-                    if seen.contains(connection) {
-                        continue;
-                    }
-                    q.push_back(*connection);
-                }
-            }
-            seen.insert(node);
-        }
-    }
-    let most_steppd_on = stepped_on.into_iter().max_by_key(|(k, v)| *v);
-    eprintln!("{:?}", most_steppd_on);
+    // 0
+    // Post- Wild Last Boss appearing realization:
+    // My method in finding corners was flawed, since the input list isn't a COMPLETE adjacency list, checking connections
+    // there won't actually give us the _REAL_ corners which is why we had more than four. We need to compute the actual adjacency
+    // list back and forward to find the real corners and then once we have THOSE, then we can find out which one is in the top left
+    // by tryin got place its children who also must connect to the other webbings of the corners... more on that in a minute.
     0
 }
 fn part2(input: &str) -> usize {
