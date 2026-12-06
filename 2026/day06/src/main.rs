@@ -72,6 +72,29 @@ fn part1(input: &str) -> usize {
     // there won't actually give us the _REAL_ corners which is why we had more than four. We need to compute the actual adjacency
     // list back and forward to find the real corners and then once we have THOSE, then we can find out which one is in the top left
     // by tryin got place its children who also must connect to the other webbings of the corners... more on that in a minute.
+    let partial = parse(&input);
+    let mut aj: HashMap<Id, HashSet<Id>> = HashMap::new();
+    let mut q = VecDeque::new();
+    q.push_back(partial[0].id);
+    for info in partial {
+        aj.entry(info.id)
+            .and_modify(|set| {
+                for id in &info.connections {
+                    set.insert(*id);
+                }
+            })
+            .or_insert(info.connections.clone().into_iter().collect());
+        info.connections.clone().into_iter().for_each(|connection| {
+            aj.entry(connection)
+                .and_modify(|set| {
+                    set.insert(info.id);
+                })
+                .or_insert(HashSet::from([info.id]));
+        });
+    }
+    for (k, v) in aj.iter().filter(|(k, v)| v.len() == 2) {
+        eprintln!("corner: {:?}", (k, v));
+    }
     0
 }
 fn part2(input: &str) -> usize {
@@ -88,9 +111,6 @@ struct Info {
 impl Info {
     fn size(&self) -> usize {
         self.connections.len()
-    }
-    fn is_connected_to(&self, id: Id) -> bool {
-        self.connections.contains(&id)
     }
 }
 
