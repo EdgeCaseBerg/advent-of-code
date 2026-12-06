@@ -92,9 +92,66 @@ fn part1(input: &str) -> usize {
                 .or_insert(HashSet::from([info.id]));
         });
     }
-    for (k, v) in aj.iter().filter(|(k, v)| v.len() == 2) {
-        eprintln!("corner: {:?}", (k, v));
-    }
+    let corners: Vec<_> = aj
+        .iter()
+        .filter(|(k, v)| v.len() == 2)
+        .map(|(k, v)| k)
+        .collect();
+    let mut edges: Vec<_> = (0..10000).map(|i| vec![]).collect();
+    aj.iter().for_each(|(id, connections)| {
+        edges[id.0] = connections
+            .iter()
+            .map(|c| Edge { node: c.0, cost: 1 })
+            .collect()
+    });
+    eprintln!("{:?}", corners);
+    let tl_distances = dijkstra(&edges[..], corners[0].0);
+    // the shortest path from corner to corner is a straight line, so +1 to get the full size of the matrix and avoid index out of bound bs
+    let mut matrix = empty_matrix(tl_distances[corners[1].0]);
+    let mut sorted_corners: Vec<_> = corners
+        .iter()
+        .map(|corner| (corner, tl_distances[corner.0]))
+        .collect();
+    sorted_corners.sort_by_key(|t| t.1);
+    let length = tl_distances[sorted_corners[1].0.0]; // the farthest corner is the diagonal so we want index 1 or 2 to avoid 0 and that
+    // we can now place two KNOWN positions into the grid.
+    matrix[0][length - 1] = Some(**sorted_corners[0].0);
+    matrix[length - 1][length - 1] = Some(**sorted_corners[3].0);
+
+    // we don't known which position the other two corners go yet
+    // as, since its a square, they'll of course be equidistance from both placed corners.
+    // to sort out
+
+    // eprintln!("corners: {:?}", corners);
+    // let mut q = VecDeque::from([(*corners[0], (0, 0))]);
+    // let mut already_placed = HashSet::new();
+    // matrix[0][0] = Some(*corners[0]);
+    // fn can_place(m: &mut Matrix, node: &Id, r: usize, c: usize, aj: &HashMap<Id, HashSet<Id>>) -> bool {
+    //     let is_empty = m[r][c].is_none();
+    //     let connections = aj.get(node);
+
+    //     is_empty
+    // };
+    // while let Some((node, position)) = q.pop_front() {
+    //     let connections = aj.get(&node).unwrap();
+    //     let (r, c) = position;
+    //     let to_place: Vec<_> = connections
+    //         .iter()
+    //         .filter(|c| !already_placed.contains(*c))
+    //         .collect();
+    //     already_placed.insert(node);
+    //     for neighbor in to_place {
+    //         // to the right
+    //         if can_place(&mut matrix, neighbor, r, c + 1, &aj) {
+    //             matrix[r][c + 1] = Some(*neighbor);
+    //             q.push_back((*neighbor, (r, c + 1)));
+    //         } else if can_place(&mut matrix, neighbor, r + 1, c, &aj) {
+    //             matrix[r + 1][c] = Some(*neighbor);
+    //             q.push_back((*neighbor, (r + 1, c)));
+    //         }
+    //     }
+    // }
+    print_matrix(&matrix);
     0
 }
 fn part2(input: &str) -> usize {
@@ -137,6 +194,26 @@ fn parse(raw_data: &str) -> AdjacencyList {
             Info { id, connections }
         })
         .collect()
+}
+
+type Matrix = Vec<Vec<Option<Id>>>;
+fn empty_matrix(size: usize) -> Matrix {
+    (0..size)
+        .map(|r| (0..size).map(|c| None).collect())
+        .collect()
+}
+fn print_matrix(m: &Matrix) {
+    (0..m.len()).for_each(|r| {
+        println!("|");
+        (0..m.len()).for_each(|c| match m[r][c] {
+            Some(id) => {
+                print!("[{:4?}]", id.0)
+            }
+            None => {
+                print!("[    ]");
+            }
+        });
+    });
 }
 
 #[cfg(test)]
