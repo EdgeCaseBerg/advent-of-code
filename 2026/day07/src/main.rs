@@ -49,8 +49,7 @@ fn part1(input: &str) -> (isize, isize) {
                     let Some(Fact::At(position_b)) = facts.get(b) else {
                         panic!("logical error {:?}", (variable, facts));
                     };
-                    let x = position_a.0 + (position_a.0 - position_b.0) / 2;
-                    let y = position_a.1 + (position_a.1 - position_b.1) / 2;
+                    let (x, y) = between(*position_a, *position_b);
                     facts.insert(variable.clone(), Fact::At((x, y)));
                     q.push(variable.clone());
                 } else {
@@ -101,8 +100,7 @@ fn part1(input: &str) -> (isize, isize) {
                         let Some(Fact::At(position_b)) = facts.get(b) else {
                             panic!("logical error {:?}", (var, facts));
                         };
-                        let x = position_a.0 + (position_a.0 - position_b.0) / 2;
-                        let y = position_a.1 + (position_a.1 - position_b.1) / 2;
+                        let (x, y) = between(*position_a, *position_b);
                         facts.insert(var, Fact::At((x, y)));
                         q.push(variable.clone());
                     } else {
