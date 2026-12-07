@@ -27,9 +27,19 @@ fn parse_facts(input: &str) -> HashMap<String, Fact> {
             let sentinel = words.next().expect("line not long enough");
             let fact = match sentinel.chars().nth(0).expect("invalid input") {
                 '+' | '-' => {
-                    let tmp = (1, 1);
-                    let tmp2 = "foo";
-                    Fact::IsFrom(tmp, tmp2.to_owned())
+                    let [x, y] = sentinel.split(",").collect::<Vec<_>>()[..] else {
+                        panic!("couldn't parse at tuple for {}", sentinel);
+                    };
+                    let delta = (
+                        x.parse().expect("could not parse x"),
+                        y.parse().expect("could not parse y"),
+                    );
+                    words.next(); // skip "from"
+                    let from = words
+                        .next()
+                        .expect(&format!("no variable in from clause? {line}"))
+                        .to_string();
+                    Fact::IsFrom(delta, from)
                 }
                 'a' => {
                     let tmp = (0, 0);
