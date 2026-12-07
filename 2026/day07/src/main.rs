@@ -7,6 +7,74 @@ fn main() {
     eprintln!("p2: {:?}", part2(&raw_data));
 }
 fn part1(input: &str) -> (isize, isize) {
+    let mut facts = parse_facts(&input);
+    let shovel_fact: Fact = facts.get("SHOVEL").unwrap().clone();
+    let mut unknowns = shovel_fact.variables().len();
+    eprintln!("{:?}", shovel_fact);
+    let mut q = vec!["SHOVEL".to_owned()];
+    // dfs down the known values until you've resolved them all to At(p) types
+    while let Some(variable) = q.pop() {
+        let Some(fact) = facts.get(&variable) else {
+            // we don't know anything about this variable yet, so come back later.
+            continue;
+        };
+        let vars = fact.variables();
+        for var in vars {
+            let Some(dependent) = facts.get(&var) else {
+                // we don't know anything, come back later when we do
+                continue;
+            };
+            match dependent {
+                Fact::At(p) => {
+                    // we know var is p. terminal point in the walk.
+                }
+                Fact::IsFrom(d, other) => {
+                    let can_solve = facts.get(other).is_some_and(|f| !f.has_variable());
+                    if can_solve {
+                        let Some(Fact::At(p)) = facts.get(other) else {
+                            panic!("logical error {:?}", (var, facts));
+                        };
+                        let x = p.0 + d.0;
+                        let y = p.1 + d.1;
+                        facts.insert(var, Fact::At((x, y)));
+                        q.push(variable.clone());
+                    } else {
+                        q.push(variable.clone());
+                        q.push(var.clone());
+                        q.push(other.clone());
+                    }
+                }
+                Fact::Between(a, b) => {
+                    let a_is_solved = facts.get(a).is_some_and(|f| !f.has_variable());
+                    let b_is_solved = facts.get(b).is_some_and(|f| !f.has_variable());
+                    if a_is_solved && b_is_solved {
+                        let Some(Fact::At(position_a)) = facts.get(a) else {
+                            panic!("logical error {:?}", (var, facts));
+                        };
+                        let Some(Fact::At(position_b)) = facts.get(b) else {
+                            panic!("logical error {:?}", (var, facts));
+                        };
+                        let x = (position_a.0 - position_b.0) / 2;
+                        let y = (position_a.1 - position_b.1) / 2;
+                        facts.insert(var, Fact::At((x, y)));
+                    } else {
+                        q.push(variable.clone());
+                        q.push(var.clone());
+                        if !a_is_solved {
+                            q.push(a.clone());
+                        }
+                        if !b_is_solved {
+                            q.push(b.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    facts.iter().for_each(|t| {
+        eprintln!("{:?}", t);
+    });
+    eprintln!("{:?}", shovel_fact);
     (0, 0)
 }
 type Point = (isize, isize);
@@ -16,6 +84,21 @@ enum Fact {
     At(Point),
     IsFrom(Delta, String),
     Between(String, String),
+}
+impl Fact {
+    fn has_variable(&self) -> bool {
+        match &self {
+            Fact::At(_) => false,
+            _ => true,
+        }
+    }
+    fn variables(&self) -> Vec<String> {
+        match &self {
+            _ => vec![],
+            Fact::IsFrom(_, v) => vec![v.clone()],
+            Fact::Between(a, b) => vec![a.to_owned(), b.to_owned()],
+        }
+    }
 }
 fn parse_facts(input: &str) -> HashMap<String, Fact> {
     input
@@ -82,7 +165,6 @@ mod tests {
     use super::*;
     #[test]
     fn example1() {
-        assert_eq!(true, false);
         let input = "A is at 10606,13707
 B is +17,-161 from A
 C is -91,+60 from D
