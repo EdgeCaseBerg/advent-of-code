@@ -42,8 +42,19 @@ fn parse_facts(input: &str) -> HashMap<String, Fact> {
                     Fact::IsFrom(delta, from)
                 }
                 'a' => {
-                    let tmp = (0, 0);
-                    Fact::At(tmp)
+                    let [x, y] = words
+                        .next()
+                        .expect("no tuple to parse")
+                        .split(",")
+                        .collect::<Vec<_>>()[..]
+                    else {
+                        panic!("couldn't parse at tuple for {}", sentinel);
+                    };
+                    let location = (
+                        x.parse().expect("could not parse x"),
+                        y.parse().expect("could not parse y"),
+                    );
+                    Fact::At(location)
                 }
                 'b' => {
                     let tmp = "foo";
