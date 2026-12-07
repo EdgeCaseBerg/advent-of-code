@@ -11,17 +11,64 @@ fn part1(input: &str) -> (isize, isize) {
     let shovel_fact: Fact = facts.get("SHOVEL").unwrap().clone();
     let mut unknowns = shovel_fact.variables().len();
     eprintln!("{:?}", shovel_fact);
-    let mut q = vec!["SHOVEL".to_owned()];
     // dfs down the known values until you've resolved them all to At(p) types
+    let mut q = vec!["SHOVEL".to_owned()];
     while let Some(variable) = q.pop() {
+        eprintln!("Walk: {variable}");
         let Some(fact) = facts.get(&variable) else {
             // we don't know anything about this variable yet, so come back later.
             continue;
         };
         let vars = fact.variables();
+        match fact {
+            Fact::At(p) => {
+                // we know var is p. terminal point in the walk.
+            }
+            Fact::IsFrom(d, other) => {
+                let can_solve = facts.get(other).is_some_and(|f| !f.has_variable());
+                if can_solve {
+                    let Some(Fact::At(p)) = facts.get(other) else {
+                        panic!("logical error {:?}", (variable, facts));
+                    };
+                    let x = p.0 + d.0;
+                    let y = p.1 + d.1;
+                    facts.insert(variable.clone(), Fact::At((x, y)));
+                    q.push(variable.clone());
+                } else {
+                    q.push(variable.clone());
+                    q.push(other.clone());
+                }
+            }
+            Fact::Between(a, b) => {
+                let a_is_solved = facts.get(a).is_some_and(|f| !f.has_variable());
+                let b_is_solved = facts.get(b).is_some_and(|f| !f.has_variable());
+                if a_is_solved && b_is_solved {
+                    let Some(Fact::At(position_a)) = facts.get(a) else {
+                        panic!("logical error {:?}", (variable, facts));
+                    };
+                    let Some(Fact::At(position_b)) = facts.get(b) else {
+                        panic!("logical error {:?}", (variable, facts));
+                    };
+                    let x = position_a.0 + (position_a.0 - position_b.0) / 2;
+                    let y = position_a.1 + (position_a.1 - position_b.1) / 2;
+                    facts.insert(variable.clone(), Fact::At((x, y)));
+                    q.push(variable.clone());
+                } else {
+                    q.push(variable.clone());
+                    if !a_is_solved {
+                        q.push(a.clone());
+                    }
+                    if !b_is_solved {
+                        q.push(b.clone());
+                    }
+                }
+            }
+        }
         for var in vars {
+            eprintln!("check dep {var}");
             let Some(dependent) = facts.get(&var) else {
                 // we don't know anything, come back later when we do
+                q.push(var.clone());
                 continue;
             };
             match dependent {
@@ -54,9 +101,10 @@ fn part1(input: &str) -> (isize, isize) {
                         let Some(Fact::At(position_b)) = facts.get(b) else {
                             panic!("logical error {:?}", (var, facts));
                         };
-                        let x = (position_a.0 - position_b.0) / 2;
-                        let y = (position_a.1 - position_b.1) / 2;
+                        let x = position_a.0 + (position_a.0 - position_b.0) / 2;
+                        let y = position_a.1 + (position_a.1 - position_b.1) / 2;
                         facts.insert(var, Fact::At((x, y)));
+                        q.push(variable.clone());
                     } else {
                         q.push(variable.clone());
                         q.push(var.clone());
@@ -74,8 +122,10 @@ fn part1(input: &str) -> (isize, isize) {
     facts.iter().for_each(|t| {
         eprintln!("{:?}", t);
     });
-    eprintln!("{:?}", shovel_fact);
-    (0, 0)
+    let Some(Fact::At(p)) = facts.get("SHOVEL") else {
+        panic!("failed to solve shovel {:?}", facts);
+    };
+    *p
 }
 type Point = (isize, isize);
 type Delta = (isize, isize);
@@ -94,9 +144,9 @@ impl Fact {
     }
     fn variables(&self) -> Vec<String> {
         match &self {
-            _ => vec![],
             Fact::IsFrom(_, v) => vec![v.clone()],
             Fact::Between(a, b) => vec![a.to_owned(), b.to_owned()],
+            _ => vec![],
         }
     }
 }
@@ -174,6 +224,7 @@ SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B
 ";
+
         let location = part1(&input);
         assert_eq!((10185, 13797), location);
     }
