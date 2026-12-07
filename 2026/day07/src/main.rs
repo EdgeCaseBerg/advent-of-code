@@ -57,9 +57,14 @@ fn parse_facts(input: &str) -> HashMap<String, Fact> {
                     Fact::At(location)
                 }
                 'b' => {
-                    let tmp = "foo";
-                    let tmp2 = "bar";
-                    Fact::Between(tmp.to_owned(), tmp2.to_owned())
+                    let variable1 = words
+                        .next()
+                        .expect("first variable missing in between statement");
+                    words.next(); // skip "and"
+                    let variable2 = words
+                        .next()
+                        .expect("second variable missing in between statement");
+                    Fact::Between(variable1.to_owned(), variable2.to_owned())
                 }
                 _ => unreachable!("bad input"),
             };
