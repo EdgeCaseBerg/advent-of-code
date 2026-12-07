@@ -206,6 +206,12 @@ fn parse_facts(input: &str) -> HashMap<String, Fact> {
         })
         .collect()
 }
+fn between(a: Point, b: Point) -> Point {
+    // 10623,13546 and 10379,13888 -> 10501,13717
+    let x = (a.0 + b.0) / 2;
+    let y = (a.1 + b.1) / 2;
+    (x, y)
+}
 
 fn part2(input: &str) -> usize {
     0
@@ -224,7 +230,6 @@ SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B
 ";
-
         let location = part1(&input);
         assert_eq!((10185, 13797), location);
     }
@@ -248,5 +253,9 @@ D is between E and B
             Fact::Between("F".to_owned(), "C".to_owned()),
             *parsed.get("SHOVEL").unwrap()
         );
+    }
+    #[test]
+    fn parse_basic_math_skills() {
+        assert_eq!((10501, 13717), between((10623, 13546), (10379, 13888)));
     }
 }
