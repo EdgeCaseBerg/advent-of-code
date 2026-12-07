@@ -8,13 +8,70 @@ fn main() {
 }
 fn part1(input: &str) -> (isize, isize) {
     let mut facts = parse_facts(&input);
-    let shovel_fact: Fact = facts.get("SHOVEL").unwrap().clone();
-    let mut unknowns = shovel_fact.variables().len();
-    eprintln!("{:?}", shovel_fact);
+    solve(input, "SHOVEL", &mut facts)
+}
+fn part2(input: &str) -> Point {
+    let tweaked = input.replace("HFMTW is between X and CM", "");
+    // RRP is -1,-262 from FTH
+    let mut facts = parse_facts(&tweaked);
+    solve(input, "SHOVEL", &mut facts);
+    let mut new_facts = vec![];
+    facts.iter().for_each(|(var, fact)| {
+        // What shallow layer facts can we find out:
+        match fact {
+            Fact::IsFrom(delta, other) => {
+                // We're given RDJ is -1,-262 from FTH
+                // but no definition of FTH, but of course,
+                // we can infer a reverse of this!
+                let new_fact = Fact::IsFrom((-1 * delta.0, -1 * delta.1), var.clone());
+                if facts.get(other).is_none() {
+                    new_facts.push((other.clone(), new_fact));
+                }
+            }
+            Fact::Between(a, b) => match (facts.get(a), facts.get(b)) {
+                (Some(Fact::At(a)), Some(Fact::At(b))) => {
+                    let p = between(*a, *b);
+                    new_facts.push((var.clone(), Fact::At(p)));
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    });
+    // no.... I think we're going to need to create a solver? or import one I guess.
+    for (k, v) in new_facts.into_iter() {
+        facts.insert(k, v);
+    }
+    facts.iter().for_each(|t| {
+        println!("{:?}", t);
+    });
+
+    // RDJ is -1,-262 from FTH
+    // HFMTW is between RDJ and CM
+    // HFMTW is between X and CM
+    // eprintln!("{:?}", solve(input, "WRSKM", &mut facts));
+    eprintln!("{:?}", solve(input, "RDJ", &mut facts));
+    (0, 0)
+}
+
+fn solve(input: &str, for_var: &str, facts: &mut HashMap<String, Fact>) -> (isize, isize) {
+    let initial_fact: Fact = facts.get(for_var).unwrap().clone();
+    eprintln!("{:?}", initial_fact);
     // dfs down the known values until you've resolved them all to At(p) types
-    let mut q = vec!["SHOVEL".to_owned()];
+    let mut q = vec![for_var.clone().to_owned()];
+    let mut seen_same = 0;
+    let mut last_seen = for_var.clone().to_owned();
     while let Some(variable) = q.pop() {
-        eprintln!("Walk: {variable}");
+        if variable != last_seen {
+            last_seen = variable.clone();
+            seen_same = 0;
+        } else {
+            seen_same += 1;
+            if seen_same > 100 {
+                return (-1, -1);
+            }
+        }
+        // eprintln!("Walk: {variable}");
         let Some(fact) = facts.get(&variable) else {
             // we don't know anything about this variable yet, so come back later.
             continue;
@@ -32,6 +89,7 @@ fn part1(input: &str) -> (isize, isize) {
                     };
                     let x = p.0 + d.0;
                     let y = p.1 + d.1;
+                    eprintln!("Resolving {variable} to {x},{y}");
                     facts.insert(variable.clone(), Fact::At((x, y)));
                     q.push(variable.clone());
                 } else {
@@ -50,6 +108,7 @@ fn part1(input: &str) -> (isize, isize) {
                         panic!("logical error {:?}", (variable, facts));
                     };
                     let (x, y) = between(*position_a, *position_b);
+                    eprintln!("Resolving {variable} to {x},{y}");
                     facts.insert(variable.clone(), Fact::At((x, y)));
                     q.push(variable.clone());
                 } else {
@@ -64,7 +123,6 @@ fn part1(input: &str) -> (isize, isize) {
             }
         }
         for var in vars {
-            eprintln!("check dep {var}");
             let Some(dependent) = facts.get(&var) else {
                 // we don't know anything, come back later when we do
                 q.push(var.clone());
@@ -82,6 +140,7 @@ fn part1(input: &str) -> (isize, isize) {
                         };
                         let x = p.0 + d.0;
                         let y = p.1 + d.1;
+                        eprintln!("Resolving {var} to {x},{y}");
                         facts.insert(var, Fact::At((x, y)));
                         q.push(variable.clone());
                     } else {
@@ -101,6 +160,7 @@ fn part1(input: &str) -> (isize, isize) {
                             panic!("logical error {:?}", (var, facts));
                         };
                         let (x, y) = between(*position_a, *position_b);
+                        eprintln!("Resolving {var} to {x},{y}");
                         facts.insert(var, Fact::At((x, y)));
                         q.push(variable.clone());
                     } else {
@@ -117,10 +177,7 @@ fn part1(input: &str) -> (isize, isize) {
             }
         }
     }
-    facts.iter().for_each(|t| {
-        eprintln!("{:?}", t);
-    });
-    let Some(Fact::At(p)) = facts.get("SHOVEL") else {
+    let Some(Fact::At(p)) = facts.get(for_var) else {
         panic!("failed to solve shovel {:?}", facts);
     };
     *p
@@ -209,10 +266,6 @@ fn between(a: Point, b: Point) -> Point {
     let x = (a.0 + b.0) / 2;
     let y = (a.1 + b.1) / 2;
     (x, y)
-}
-
-fn part2(input: &str) -> usize {
-    0
 }
 #[cfg(test)]
 mod tests {
