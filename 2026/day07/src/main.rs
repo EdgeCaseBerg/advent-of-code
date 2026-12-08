@@ -39,6 +39,32 @@ fn part2(input: &str) -> Point {
     });
     // Alright we now have facts that are slightly reduced in scope. So... turn them into
     // equations for us to solve.
+    // Given the fuckery of math, we'll use f64 instead of integers to avoid rounding issues
+    struct Equation {
+        terms: HashMap<String, f64>,
+        rhs: (f64, f64),
+    }
+    fn fact_to_equation(fact: Fact, name: String) -> Equation {
+        match fact {
+            // P is at x,y can be rearanged into P * 1.0 = (x,y)
+            Fact::At((x, y)) => Equation {
+                terms: HashMap::from([(name, 1.0)]),
+                rhs: (x as f64, y as f64),
+            },
+            // P is between a and b is also the same as P * 2 - a - b = 0
+            // since midpoint is a + b over 2, and float fuckery means division is
+            // to be avoided, so re-arrange terms
+            Fact::Between(a, b) => Equation {
+                terms: HashMap::from([(name, 2.0), (a, -1.0), (b, -1.0)]),
+                rhs: (0.0, 0.0),
+            },
+            // P is dx,dy from A, so dx,dy = A - P or flipped, P - A = dx,dy
+            Fact::IsFrom((dx, dy), from) => Equation {
+                terms: HashMap::from([(name, 1.0), (from, -1.0)]),
+                rhs: (dx as f64, dy as f64),
+            },
+        }
+    }
 
     (0, 0)
 }
@@ -320,10 +346,4 @@ D is between E and B
     fn parse_basic_math_skills() {
         assert_eq!((10501, 13717), between((10623, 13546), (10379, 13888)));
     }
-}
-
-// Given the fuckery of math, we'll use f64 instead of integers to avoid rounding issues
-struct Equation {
-    terms: HashMap<String, f64>,
-    rhs: (f64, f64),
 }
