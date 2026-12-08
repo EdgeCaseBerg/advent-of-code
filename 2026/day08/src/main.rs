@@ -6,6 +6,38 @@ fn main() {
     eprintln!("p2: {}", part2(&raw_data));
 }
 fn part1(input: &str) -> impl std::fmt::Display {
+    let (seed, start, length) = parse_input(input);
+    find_password(&seed, start, length)
+}
+fn part2(input: &str) -> impl std::fmt::Display {
+    let (seed, start, length) = parse_input(input);
+    find_password(&seed, start + 100000000000000, length)
+}
+
+fn letter_at(seed: &str, p: isize) -> char {
+    let l = seed.len() as isize;
+    let mut p = p;
+    loop {
+        if p < l {
+            break;
+        }
+        let q = p - l;
+        let k = ((8 * q + 1).isqrt() - 1) / 2;
+        p = 2 * k - (q - k * (k + 1) / 2);
+    }
+    return seed.chars().nth(p as usize).unwrap();
+}
+
+fn find_password(seed: &str, pass_start: usize, pass_length: usize) -> String {
+    let mut s = String::new();
+    for i in 0..pass_length {
+        let c = letter_at(seed, (pass_start - 1 + i) as isize);
+        s.push(c);
+    }
+    s
+}
+
+fn parse_input(input: &str) -> (String, usize, usize) {
     let mut data = input.lines();
     let line = data.next().unwrap();
     let words: Vec<_> = line.split_whitespace().collect();
@@ -25,24 +57,7 @@ fn part1(input: &str) -> impl std::fmt::Display {
         ["Password", "length:", length] => length.parse().unwrap(),
         _ => unreachable!("bad input"),
     };
-    find_password(seed, start, length)
-}
-fn part2(input: &str) -> usize {
-    0
-}
-
-fn find_password(seed: &str, pass_start: usize, pass_length: usize) -> String {
-    let mut s = seed.clone().to_string();
-    for n in 0..pass_start {
-        let to_append: String = s.chars().skip(n).take(n + 1).collect();
-        let to_append: String = to_append.chars().rev().collect();
-        // eprintln!("og: {} append: {}", s, to_append);
-        s.push_str(&to_append);
-        if s.len() > pass_start + pass_length {
-            break;
-        }
-    }
-    s[(pass_start - 1)..(pass_start - 1 + pass_length)].to_string()
+    (seed.to_string(), start, length)
 }
 
 #[cfg(test)]
@@ -52,5 +67,10 @@ mod tests_enums {
     fn example1() {
         let p = find_password("abcde", 60, 8);
         assert_eq!("dceacbed", p);
+    }
+    fn example2() {
+        let c = letter_at("abcde", 60);
+        assert_eq!('d', c);
+        // edebcaac
     }
 }
