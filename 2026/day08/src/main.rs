@@ -12,11 +12,16 @@ fn part2(input: &str) -> usize {
     0
 }
 
+fn find_password(seed: &str, pass_start: usize, pass_length: usize) -> String {
+    String::new()
+}
+
 #[cfg(test)]
 mod tests_enums {
     use super::*;
     #[test]
     fn example1() {
-        assert_eq!(true, false);
+        let p = find_password("abcde", 60, 8);
+        assert_eq!("dceacbed", p);
     }
 }
