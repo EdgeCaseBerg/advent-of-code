@@ -8,38 +8,18 @@ fn main() {
 }
 fn part1(input: &str) -> (isize, isize) {
     let mut facts = parse_facts(&input);
+    eprintln!("facts1:{}", facts.len());
     solve("SHOVEL", &mut facts)
 }
 fn part2(input: &str) -> Point {
-    let mut facts = parse_facts(&input);
-    solve("SHOVEL", &mut facts);
-    let mut new_facts = vec![];
-    facts.iter().for_each(|(var, fact)| {
-        // What shallow layer facts can we find out:
-        match fact {
-            // But IsFrom might lead to us having circular facts, so lets not for now
-            // Fact::IsFrom(delta, other) => {
-            //     // We're given RDJ is -1,-262 from FTH
-            //     // but no definition of FTH, but of course,
-            //     // we can infer a reverse of this!
-            //     let new_fact = Fact::IsFrom((-1 * delta.0, -1 * delta.1), var.clone());
-            //     if facts.get(other).is_none() {
-            //         new_facts.push((other.clone(), new_fact));
-            //     }
-            // }
-            Fact::Between(a, b) => match (facts.get(a), facts.get(b)) {
-                (Some(Fact::At(a)), Some(Fact::At(b))) => {
-                    let p = between(*a, *b);
-                    new_facts.push((var.clone(), Fact::At(p)));
-                }
-                _ => {}
-            },
-            _ => {}
-        }
-    });
+    let mut facts = parse_facts2(&input);
+    // confirmed that hashmap causes us to lose rows
+    // eprintln!("facts2:{}", facts.len());
+    // solve("SHOVEL", &mut facts);
     // Alright we now have facts that are slightly reduced in scope. So... turn them into
     // equations for us to solve.
     // Given the fuckery of math, we'll use f64 instead of integers to avoid rounding issues
+    #[derive(Debug)]
     struct Equation {
         terms: HashMap<String, f64>,
         rhs: (f64, f64),
@@ -65,8 +45,60 @@ fn part2(input: &str) -> Point {
             },
         }
     }
+    let mut equations_to_solve: Vec<(String, Equation)> = facts
+        .into_iter()
+        .map(|(k, fact)| (k.to_owned(), fact_to_equation(fact, k)))
+        .collect();
+    // For Gaussian elimination each equation needs to only care about 1 pivot.
+    // So now we have the inglorious task of finding the factor, multiplying it
+    // against our coefficients and rhs to cancel things out
+    impl Equation {
+        fn eliminate(&mut self, name: &str, other: &Equation) {
+            let Some(my_term) = self.terms.get(name) else {
+                // this equation doesn't care about that term (it is canceled or irrelevant)
+                return;
+            };
+            let Some(their_term) = other.terms.get(name) else {
+                return;
+            };
+            let factor = my_term / their_term;
+            for (name, coefficient) in &other.terms {
+                *self.terms.entry(name.to_string()).or_insert(0.0) -= factor * coefficient;
+            }
+            self.rhs.0 -= factor * other.rhs.0;
+            self.rhs.1 -= factor * other.rhs.1;
+            // any term which is 0 can now be removed (float fuckery aside)
+            self.terms.retain(|_, c| c.abs() > 1e-9);
+        }
+    }
+    let mut solved: HashMap<String, Equation> = HashMap::new();
+    for (_, mut equation) in equations_to_solve {
+        // Attempt to solve some variables.
+        for (pivot, known) in &solved {
+            equation.eliminate(pivot, known);
+        }
+        // Select a pivot from the terms we still have (or skip)
+        let Some(pivot) = equation.terms.keys().next() else {
+            continue;
+        };
+        // Now try to remove our pivot from any previously solved eqs
+        for known in solved.values_mut() {
+            known.eliminate(pivot, &equation)
+        }
+        // Now that we've simplified as much as we can in this pass
+        // save the results for the next loop:
+        solved.insert(pivot.to_string(), equation);
+    }
 
-    (0, 0)
+    // At this point we SHOULD have a solved row with X as its pivot
+    let row = solved
+        .get("X")
+        .filter(|row| row.terms.len() == 1)
+        .expect("Well that didnt work");
+    let scale = row.terms["X"];
+    let x = row.rhs.0 / scale;
+    let y = row.rhs.1 / scale;
+    (x as isize, y as isize)
 }
 
 fn solve(for_var: &str, facts: &mut HashMap<String, Fact>) -> (isize, isize) {
@@ -243,6 +275,62 @@ impl Fact {
     }
 }
 fn parse_facts(input: &str) -> HashMap<String, Fact> {
+    input
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            let mut words = line.split(" ").map(|w| w.trim()).filter(|w| *w != "is");
+            let variable = words.next().expect("no variable name?").to_owned();
+            let sentinel = words.next().expect("line not long enough");
+            let fact = match sentinel.chars().nth(0).expect("invalid input") {
+                '+' | '-' => {
+                    let [x, y] = sentinel.split(",").collect::<Vec<_>>()[..] else {
+                        panic!("couldn't parse at tuple for {}", sentinel);
+                    };
+                    let delta = (
+                        x.parse().expect("could not parse x"),
+                        y.parse().expect("could not parse y"),
+                    );
+                    words.next(); // skip "from"
+                    let from = words
+                        .next()
+                        .expect(&format!("no variable in from clause? {line}"))
+                        .to_string();
+                    Fact::IsFrom(delta, from)
+                }
+                'a' => {
+                    let [x, y] = words
+                        .next()
+                        .expect("no tuple to parse")
+                        .split(",")
+                        .collect::<Vec<_>>()[..]
+                    else {
+                        panic!("couldn't parse at tuple for {}", sentinel);
+                    };
+                    let location = (
+                        x.parse().expect("could not parse x"),
+                        y.parse().expect("could not parse y"),
+                    );
+                    Fact::At(location)
+                }
+                'b' => {
+                    let variable1 = words
+                        .next()
+                        .expect("first variable missing in between statement");
+                    words.next(); // skip "and"
+                    let variable2 = words
+                        .next()
+                        .expect("second variable missing in between statement");
+                    Fact::Between(variable1.to_owned(), variable2.to_owned())
+                }
+                _ => unreachable!("bad input"),
+            };
+
+            (variable, fact)
+        })
+        .collect()
+}
+fn parse_facts2(input: &str) -> Vec<(String, Fact)> {
     input
         .lines()
         .filter(|l| !l.is_empty())
