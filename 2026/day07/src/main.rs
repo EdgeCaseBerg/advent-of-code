@@ -12,12 +12,12 @@ fn part1(input: &str) -> (isize, isize) {
     solve("SHOVEL", &mut facts)
 }
 fn part2(input: &str) -> Point {
+    // parse 2 uses a plain vector because if we dont we lose
+    // information we NEED that part 1 didn't care about. It's
+    // devilish that the input files are designed to trick you into
+    // not noticing that until you really look deep at it and follow
+    // X around for a while.
     let mut facts = parse_facts2(&input);
-    // confirmed that hashmap causes us to lose rows
-    // eprintln!("facts2:{}", facts.len());
-    // solve("SHOVEL", &mut facts);
-    // Alright we now have facts that are slightly reduced in scope. So... turn them into
-    // equations for us to solve.
     // Given the fuckery of math, we'll use f64 instead of integers to avoid rounding issues
     #[derive(Debug)]
     struct Equation {
