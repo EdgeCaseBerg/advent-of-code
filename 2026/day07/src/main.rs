@@ -8,14 +8,20 @@ fn main() {
 }
 fn part1(input: &str) -> (isize, isize) {
     let mut facts = parse_facts(&input);
-    solve(input, "SHOVEL", &mut facts)
+    solve("SHOVEL", &mut facts)
 }
 fn part2(input: &str) -> Point {
     let tweaked = input.replace("HFMTW is between X and CM", "");
     // RRP is -1,-262 from FTH
     let mut facts = parse_facts(&tweaked);
-    solve(input, "SHOVEL", &mut facts);
+    solve("SHOVEL", &mut facts);
     let mut new_facts = vec![];
+    let extra = facts.clone();
+    let keys: Vec<_> = extra.keys().collect();
+    keys.into_iter().for_each(|k| {
+        eprintln!("solving {k}");
+        solve(k, &mut facts);
+    });
     facts.iter().for_each(|(var, fact)| {
         // What shallow layer facts can we find out:
         match fact {
@@ -49,17 +55,18 @@ fn part2(input: &str) -> Point {
     // RDJ is -1,-262 from FTH
     // HFMTW is between RDJ and CM
     // HFMTW is between X and CM
-    // eprintln!("{:?}", solve(input, "WRSKM", &mut facts));
-    eprintln!("{:?}", solve(input, "RDJ", &mut facts));
+    // eprintln!("{:?}", solve(, "WRSKM", &mut facts));
+    eprintln!("{:?}", solve("X", &mut facts));
     (0, 0)
 }
 
-fn solve(input: &str, for_var: &str, facts: &mut HashMap<String, Fact>) -> (isize, isize) {
+fn solve(for_var: &str, facts: &mut HashMap<String, Fact>) -> (isize, isize) {
     let initial_fact: Fact = facts.get(for_var).unwrap().clone();
     eprintln!("{:?}", initial_fact);
     // dfs down the known values until you've resolved them all to At(p) types
     let mut q = vec![for_var.clone().to_owned()];
     let mut seen_same = 0;
+    let mut iterations = 0;
     let mut last_seen = for_var.clone().to_owned();
     while let Some(variable) = q.pop() {
         if variable != last_seen {
@@ -70,6 +77,10 @@ fn solve(input: &str, for_var: &str, facts: &mut HashMap<String, Fact>) -> (isiz
             if seen_same > 100 {
                 return (-1, -1);
             }
+        }
+        iterations += 1;
+        if iterations > 1_000_000 {
+            return (-1, -1);
         }
         // eprintln!("Walk: {variable}");
         let Some(fact) = facts.get(&variable) else {
