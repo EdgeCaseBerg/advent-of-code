@@ -210,54 +210,114 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
     }
 
     let right = (p.0, p.1 + 1);
-    if 0 <= right.1 && right.1 < board.len() as isize {
-        if 0 <= right.0 && right.0 < board.len() as isize {
-            let acceptable_directions =
-                board[right.0 as usize][right.1 as usize].connects_in_direction();
-            if acceptable_directions.contains(&Direction::Left) {
+    if let Some(trace) = board
+        .get(right.0 as usize)
+        .and_then(|row| row.get(right.1 as usize))
+    {
+        match trace {
+            Trace::Obstructed => {
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::Damaged => {
+                // unburdened and free and full of potentials
+            }
+            Trace::Vertical => {
                 potential.remove(&Trace::Vertical);
                 potential.remove(&Trace::BelowAndLeft);
-                potential.remove(&Trace::AboveAndLeft);
-            } else {
-                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndRight);
             }
-        }
-    } else {
-        // Col is out of bounds, therefore we're on left or right edge
-        potential.remove(&Trace::Horizontal);
-        if p.1 == 0 {
-            potential.remove(&Trace::BelowAndLeft);
-            potential.remove(&Trace::AboveAndLeft);
-        }
-        if p.1 == board.len() as isize - 1 {
-            potential.remove(&Trace::AboveAndRight);
-            potential.remove(&Trace::BelowAndRight);
-        }
-    }
-    let left = (p.0, p.1 - 1);
-    if 0 <= left.1 && left.1 < board.len() as isize {
-        if 0 <= left.0 && left.0 < board.len() as isize {
-            let acceptable_directions =
-                board[left.0 as usize][left.1 as usize].connects_in_direction();
-            if acceptable_directions.contains(&Direction::Right) {
+            Trace::Horizontal => {
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::BelowAndRight => {
+                // F
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::BelowAndLeft => {
+                // 7
                 potential.remove(&Trace::Vertical);
                 potential.remove(&Trace::BelowAndRight);
                 potential.remove(&Trace::AboveAndRight);
-            } else {
+            }
+            Trace::AboveAndRight => {
+                // L
                 potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::AboveAndLeft => {
+                // J
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
             }
         }
     } else {
-        // Col is out of bounds, therefore we're on left or right edge
+        // does not connect horizontally rightwards.
         potential.remove(&Trace::Horizontal);
-        if p.1 == 0 {
-            potential.remove(&Trace::BelowAndLeft);
-            potential.remove(&Trace::AboveAndLeft);
+        potential.remove(&Trace::BelowAndRight);
+        potential.remove(&Trace::AboveAndRight);
+    }
+    let left = (p.0, p.1 - 1);
+    if let Some(trace) = board
+        .get(left.0 as usize)
+        .and_then(|row| row.get(left.1 as usize))
+    {
+        match trace {
+            Trace::Obstructed => {
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::Damaged => {
+                // unburdened and free and full of potentials
+            }
+            Trace::Vertical => {
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::Horizontal => {
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::BelowAndRight => {
+                // F
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::BelowAndLeft => {
+                // 7
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::AboveAndRight => {
+                // L
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::AboveAndLeft => {
+                // J
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
+            }
         }
-        if p.1 == board.len() as isize - 1 {
-            potential.remove(&Trace::AboveAndRight);
-            potential.remove(&Trace::BelowAndRight);
-        }
+    } else {
+        // does not connect horizontally leftwards.
+        potential.remove(&Trace::Horizontal);
+        potential.remove(&Trace::BelowAndLeft);
+        potential.remove(&Trace::AboveAndLeft);
     }
     if (1, 0) == p {
         eprintln!("{:?}", potential);
