@@ -481,15 +481,15 @@ L..#
         );
     }
     #[test]
-    fn emptiness() {
+    fn funnel() {
         assert_eq!(
             part1(
-                "...
-...
-...
+                "F..7
+....
+#..#
 "
             ),
-            50104
+            0
         );
     }
 }
