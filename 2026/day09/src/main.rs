@@ -236,14 +236,14 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 // unburdened and free and full of potentials
             }
             Trace::Vertical => {
-                potential.remove(&Trace::Vertical);
-                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndRight);
                 potential.remove(&Trace::BelowAndRight);
             }
             Trace::Horizontal => {
-                potential.remove(&Trace::Horizontal);
-                potential.remove(&Trace::BelowAndLeft);
-                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
             }
             Trace::BelowAndRight => {
                 // F
