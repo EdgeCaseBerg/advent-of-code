@@ -35,6 +35,18 @@ impl Trace {
             Trace::AboveAndLeft,
         ])
     }
+    fn base_print_time(&self) -> usize {
+        match self {
+            Trace::Obstructed => 0,
+            Trace::Damaged => 0,
+            Trace::Vertical => 2,
+            Trace::Horizontal => 3,
+            Trace::BelowAndRight => 5,
+            Trace::BelowAndLeft => 7,
+            Trace::AboveAndRight => 11,
+            Trace::AboveAndLeft => 13,
+        }
+    }
 }
 #[derive(PartialEq, Debug, Copy, Clone)]
 enum Direction {
@@ -155,7 +167,17 @@ fn fix_board_and_print(mut board: Board) -> usize {
         }
     }
     // then we need to time the printing of the board itself
-    0
+    time_to_print(&board)
+}
+fn time_to_print(board: &Board) -> usize {
+    let mut time = 0;
+    for r in 0..board.len() {
+        for c in 0..board.len() {
+            let position_factor = r + c * 1000;
+            time += board[r][c].base_print_time() * position_factor;
+        }
+    }
+    time
 }
 
 #[cfg(test)]
