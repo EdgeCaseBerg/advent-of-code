@@ -430,7 +430,7 @@ LJLJL----J
         );
     }
     #[test]
-    fn test() {
+    fn test_horizontal_fill_in() {
         assert_eq!(
             part1(
                 "F..#
@@ -438,6 +438,19 @@ LJLJL----J
 "
             ),
             6036
+        );
+    }
+    #[test]
+    fn test_vertical_fill_in() {
+        assert_eq!(
+            part1(
+                "
+F..#
+...#
+L..#
+"
+            ),
+            0
         );
     }
 }
