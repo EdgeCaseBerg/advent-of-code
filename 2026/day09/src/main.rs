@@ -47,6 +47,18 @@ impl Trace {
             Trace::AboveAndLeft => 13,
         }
     }
+    fn print(&self) -> char {
+        match self {
+            Trace::Obstructed => '#',
+            Trace::Damaged => '.',
+            Trace::Vertical => '|',
+            Trace::Horizontal => '-',
+            Trace::BelowAndRight => 'F',
+            Trace::BelowAndLeft => '7',
+            Trace::AboveAndRight => 'L',
+            Trace::AboveAndLeft => 'J',
+        }
+    }
 }
 #[derive(PartialEq, Debug, Copy, Clone)]
 enum Direction {
@@ -345,7 +357,10 @@ fn fix_board_and_print(mut board: Board) -> usize {
         }
     }
     board.iter().for_each(|row| {
-        eprintln!("{:?}", row);
+        row.iter().for_each(|cell| {
+            eprint!("{}", cell.print());
+        });
+        eprintln!("");
     });
     // then we need to time the printing of the board itself
     time_to_print(&board)
