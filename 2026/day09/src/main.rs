@@ -100,13 +100,27 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
     let mut potential = Trace::connectables();
     let up = (p.0 - 1, p.1);
     if 0 <= up.0 && up.0 < board.len() as isize {
+        // row is in bounds
         if 0 <= up.1 && up.1 < board.len() as isize {
+            // column is in bounds
             let acceptable_directions = board[up.0 as usize][up.1 as usize].connects_in_direction();
             if acceptable_directions.contains(&Direction::Down) {
                 potential.remove(&Trace::Horizontal);
                 potential.remove(&Trace::BelowAndLeft);
                 potential.remove(&Trace::BelowAndRight);
             }
+        }
+        // we dont consider column out of bounds because p.1 is always in bounds.
+    } else {
+        // Row is out of bounds, therefore we're on top or bottom edge
+        potential.remove(&Trace::Vertical);
+        if p.0 == 0 {
+            potential.remove(&Trace::AboveAndLeft);
+            potential.remove(&Trace::AboveAndRight);
+        }
+        if p.0 == board.len() as isize - 1 {
+            potential.remove(&Trace::BelowAndLeft);
+            potential.remove(&Trace::BelowAndRight);
         }
     }
     let down = (p.0 + 1, p.1);
@@ -116,14 +130,26 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 board[down.0 as usize][down.1 as usize].connects_in_direction();
             if acceptable_directions.contains(&Direction::Up) {
                 potential.remove(&Trace::Horizontal);
-                potential.remove(&Trace::BelowAndLeft);
-                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
             }
+        }
+        // we dont consider column out of bounds because p.1 is always in bounds.
+    } else {
+        // Row is out of bounds, therefore we're on top or bottom edge
+        potential.remove(&Trace::Vertical);
+        if p.0 == 0 {
+            potential.remove(&Trace::AboveAndLeft);
+            potential.remove(&Trace::AboveAndRight);
+        }
+        if p.0 == board.len() as isize - 1 {
+            potential.remove(&Trace::BelowAndLeft);
+            potential.remove(&Trace::BelowAndRight);
         }
     }
     let right = (p.0, p.1 + 1);
-    if 0 <= right.0 && right.0 < board.len() as isize {
-        if 0 <= right.1 && right.1 < board.len() as isize {
+    if 0 <= right.1 && right.1 < board.len() as isize {
+        if 0 <= right.0 && right.0 < board.len() as isize {
             let acceptable_directions =
                 board[right.0 as usize][right.1 as usize].connects_in_direction();
             if acceptable_directions.contains(&Direction::Left) {
@@ -132,10 +158,21 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::AboveAndLeft);
             }
         }
+    } else {
+        // Col is out of bounds, therefore we're on left or right edge
+        potential.remove(&Trace::Horizontal);
+        if p.1 == 0 {
+            potential.remove(&Trace::BelowAndLeft);
+            potential.remove(&Trace::AboveAndLeft);
+        }
+        if p.1 == board.len() as isize - 1 {
+            potential.remove(&Trace::AboveAndRight);
+            potential.remove(&Trace::BelowAndRight);
+        }
     }
-    let left = (p.0 - 1, p.1);
-    if 0 <= left.0 && left.0 < board.len() as isize {
-        if 0 <= left.1 && left.1 < board.len() as isize {
+    let left = (p.0, p.1 - 1);
+    if 0 <= left.1 && left.1 < board.len() as isize {
+        if 0 <= left.0 && left.0 < board.len() as isize {
             let acceptable_directions =
                 board[left.0 as usize][left.1 as usize].connects_in_direction();
             if acceptable_directions.contains(&Direction::Right) {
@@ -144,7 +181,19 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::AboveAndRight);
             }
         }
+    } else {
+        // Col is out of bounds, therefore we're on left or right edge
+        potential.remove(&Trace::Horizontal);
+        if p.1 == 0 {
+            potential.remove(&Trace::BelowAndLeft);
+            potential.remove(&Trace::AboveAndLeft);
+        }
+        if p.1 == board.len() as isize - 1 {
+            potential.remove(&Trace::AboveAndRight);
+            potential.remove(&Trace::BelowAndRight);
+        }
     }
+
     if potential.len() == 1 {
         let deduced = potential.iter().next().unwrap();
         board[p.0 as usize][p.1 as usize] = *deduced;
@@ -161,11 +210,15 @@ fn fix_board_and_print(mut board: Board) -> usize {
                 deductions += deduce_board_update_at(&mut board, (row as isize, col as isize));
             }
         }
+        eprintln!("deductions so far: {}", deductions);
         // keep deducing til we can't deduce no more.
         if deductions == 0 {
             break;
         }
     }
+    board.iter().for_each(|row| {
+        eprintln!("{:?}", row);
+    });
     // then we need to time the printing of the board itself
     time_to_print(&board)
 }
