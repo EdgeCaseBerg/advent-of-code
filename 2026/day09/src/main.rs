@@ -108,6 +108,8 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::Horizontal);
                 potential.remove(&Trace::BelowAndLeft);
                 potential.remove(&Trace::BelowAndRight);
+            } else {
+                potential.remove(&Trace::Vertical);
             }
         }
         // we dont consider column out of bounds because p.1 is always in bounds.
@@ -132,6 +134,8 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::Horizontal);
                 potential.remove(&Trace::AboveAndLeft);
                 potential.remove(&Trace::AboveAndRight);
+            } else {
+                potential.remove(&Trace::Vertical);
             }
         }
         // we dont consider column out of bounds because p.1 is always in bounds.
@@ -156,6 +160,8 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::Vertical);
                 potential.remove(&Trace::BelowAndLeft);
                 potential.remove(&Trace::AboveAndLeft);
+            } else {
+                potential.remove(&Trace::Horizontal);
             }
         }
     } else {
@@ -179,6 +185,8 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
                 potential.remove(&Trace::Vertical);
                 potential.remove(&Trace::BelowAndRight);
                 potential.remove(&Trace::AboveAndRight);
+            } else {
+                potential.remove(&Trace::Horizontal);
             }
         }
     } else {
