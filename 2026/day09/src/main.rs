@@ -173,7 +173,7 @@ fn time_to_print(board: &Board) -> usize {
     let mut time = 0;
     for r in 0..board.len() {
         for c in 0..board.len() {
-            let position_factor = r + c * 1000;
+            let position_factor = 1 + r + c * 1000;
             time += board[r][c].base_print_time() * position_factor;
         }
     }
@@ -183,6 +183,21 @@ fn time_to_print(board: &Board) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn example0() {
+        assert_eq!(
+            part1(
+                "...#..
+......
+F...F.
+L..7..
+......
+...#..
+"
+            ),
+            290521
+        );
+    }
     #[test]
     fn example1() {
         assert_eq!(
@@ -195,6 +210,7 @@ L-J
             50104
         );
     }
+    #[test]
     fn example2() {
         assert_eq!(
             part1(
@@ -208,6 +224,25 @@ L...#...-.
 |.........
 ..||..-.-.
 ..........
+"
+            ),
+            1853455
+        );
+    }
+    #[test]
+    fn example3() {
+        assert_eq!(
+            part1(
+                "F7F-.....7
+|||F..|L..
+..||FJL-..
+...LJF-..J
+L..7#L..-7
+F..JF-.F7|
+|F7#L..|||
+|||F...JLJ
+||||..---7
+LJLJL----J
 "
             ),
             1853455
