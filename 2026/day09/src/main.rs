@@ -8,6 +8,7 @@ fn main() {
 }
 fn part1(input: &str) -> usize {
     let initial_board = parse_input(input);
+    // 7377206806 too low
     fix_board_and_print(initial_board)
 }
 fn part2(input: &str) -> usize {
@@ -68,7 +69,7 @@ enum Direction {
     Right,
 }
 impl Trace {
-    // Given a damaged node in the middle of these two
+    // THIS trace can be connected to in the following directions
     fn connects_in_direction(&self) -> Vec<Direction> {
         match &self {
             Trace::Obstructed => vec![],
@@ -331,7 +332,7 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
         potential.remove(&Trace::BelowAndLeft);
         potential.remove(&Trace::AboveAndLeft);
     }
-    if (1, 0) == p {
+    if (3, 2) == p {
         eprintln!("{:?}", potential);
     }
     if potential.len() == 1 {
@@ -425,6 +426,17 @@ L...#...-.
             1853455
         );
     }
+    // F7F-.....7
+    // |||F..|L..
+    // .J||..J-..
+    // |FJLJF-..J
+    // LJF7#L..-7
+    // F-JL7-.F7|
+    // |F7#L..|||
+    // |||F....LJ
+    // ||||..-.-7
+    // LJLJL.-.-J
+
     #[test]
     fn example3() {
         assert_eq!(
