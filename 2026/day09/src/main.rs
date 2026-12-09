@@ -99,58 +99,116 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
     };
     let mut potential = Trace::connectables();
     let up = (p.0 - 1, p.1);
-    if 0 <= up.0 && up.0 < board.len() as isize {
-        // row is in bounds
-        if 0 <= up.1 && up.1 < board.len() as isize {
-            // column is in bounds
-            let acceptable_directions = board[up.0 as usize][up.1 as usize].connects_in_direction();
-            if acceptable_directions.contains(&Direction::Down) {
+    if let Some(trace) = board
+        .get(up.0 as usize)
+        .and_then(|row| row.get(up.1 as usize))
+    {
+        match trace {
+            Trace::Obstructed => {
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::Damaged => {
+                // unburdened and free and full of potentials
+            }
+            Trace::Vertical => {
                 potential.remove(&Trace::Horizontal);
                 potential.remove(&Trace::BelowAndLeft);
                 potential.remove(&Trace::BelowAndRight);
-            } else {
+            }
+            Trace::Horizontal => {
                 potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::BelowAndRight => {
+                // F
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+            Trace::BelowAndLeft => {
+                // 7
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+            Trace::AboveAndRight => {
+                // L
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
+            }
+            Trace::AboveAndLeft => {
+                // J
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
             }
         }
-        // we dont consider column out of bounds because p.1 is always in bounds.
     } else {
-        // Row is out of bounds, therefore we're on top or bottom edge
+        // does not connect vertically upwards.
         potential.remove(&Trace::Vertical);
-        if p.0 == 0 {
-            potential.remove(&Trace::AboveAndLeft);
-            potential.remove(&Trace::AboveAndRight);
-        }
-        if p.0 == board.len() as isize - 1 {
-            potential.remove(&Trace::BelowAndLeft);
-            potential.remove(&Trace::BelowAndRight);
-        }
+        potential.remove(&Trace::AboveAndLeft);
+        potential.remove(&Trace::AboveAndRight);
     }
     let down = (p.0 + 1, p.1);
-    if 0 <= down.0 && down.0 < board.len() as isize {
-        if 0 <= down.1 && down.1 < board.len() as isize {
-            let acceptable_directions =
-                board[down.0 as usize][down.1 as usize].connects_in_direction();
-            if acceptable_directions.contains(&Direction::Up) {
+    if let Some(trace) = board
+        .get(down.0 as usize)
+        .and_then(|row| row.get(down.1 as usize))
+    {
+        match trace {
+            Trace::Obstructed => {
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::BelowAndLeft);
+            }
+            Trace::Damaged => {
+                // unburdened and free and full of potentials
+            }
+            Trace::Vertical => {
                 potential.remove(&Trace::Horizontal);
                 potential.remove(&Trace::AboveAndLeft);
                 potential.remove(&Trace::AboveAndRight);
-            } else {
+            }
+            Trace::Horizontal => {
                 potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::BelowAndLeft);
+            }
+            Trace::BelowAndRight => {
+                // F
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+            Trace::BelowAndLeft => {
+                // 7
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+            Trace::AboveAndRight => {
+                // L
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndRight);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+            Trace::AboveAndLeft => {
+                // J
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::AboveAndRight);
             }
         }
-        // we dont consider column out of bounds because p.1 is always in bounds.
     } else {
-        // Row is out of bounds, therefore we're on top or bottom edge
+        // does not connect vertically upwards.
         potential.remove(&Trace::Vertical);
-        if p.0 == 0 {
-            potential.remove(&Trace::AboveAndLeft);
-            potential.remove(&Trace::AboveAndRight);
-        }
-        if p.0 == board.len() as isize - 1 {
-            potential.remove(&Trace::BelowAndLeft);
-            potential.remove(&Trace::BelowAndRight);
-        }
+        potential.remove(&Trace::BelowAndRight);
+        potential.remove(&Trace::BelowAndLeft);
     }
+
     let right = (p.0, p.1 + 1);
     if 0 <= right.1 && right.1 < board.len() as isize {
         if 0 <= right.0 && right.0 < board.len() as isize {
@@ -201,7 +259,9 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
             potential.remove(&Trace::BelowAndRight);
         }
     }
-
+    if (1, 0) == p {
+        eprintln!("{:?}", potential);
+    }
     if potential.len() == 1 {
         let deduced = potential.iter().next().unwrap();
         board[p.0 as usize][p.1 as usize] = *deduced;
