@@ -453,4 +453,16 @@ L..#
             0
         );
     }
+    #[test]
+    fn test_fills_middle_obstruction() {
+        assert_eq!(
+            part1(
+                "...
+.#.
+...
+"
+            ),
+            50104
+        );
+    }
 }
