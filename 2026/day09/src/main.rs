@@ -242,20 +242,20 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
             Trace::BelowAndLeft => {
                 // 7
                 potential.remove(&Trace::Vertical);
-                potential.remove(&Trace::BelowAndRight);
-                potential.remove(&Trace::AboveAndRight);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
             }
             Trace::AboveAndRight => {
                 // L
                 potential.remove(&Trace::Horizontal);
-                potential.remove(&Trace::BelowAndLeft);
-                potential.remove(&Trace::AboveAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
             }
             Trace::AboveAndLeft => {
                 // J
                 potential.remove(&Trace::Vertical);
-                potential.remove(&Trace::BelowAndRight);
-                potential.remove(&Trace::AboveAndRight);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
             }
         }
     } else {
@@ -427,6 +427,17 @@ LJLJL----J
 "
             ),
             1853455
+        );
+    }
+    #[test]
+    fn test() {
+        assert_eq!(
+            part1(
+                "F..#
+...#
+"
+            ),
+            6036
         );
     }
 }
