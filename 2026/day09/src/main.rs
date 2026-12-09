@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 
 fn main() {
@@ -12,7 +13,7 @@ fn part1(input: &str) -> usize {
 fn part2(input: &str) -> usize {
     0
 }
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone, PartialEq, Hash, Eq)]
 enum Trace {
     Obstructed,
     Damaged,
@@ -22,6 +23,40 @@ enum Trace {
     BelowAndLeft,
     AboveAndRight,
     AboveAndLeft,
+}
+impl Trace {
+    fn connectables() -> HashSet<Trace> {
+        HashSet::from([
+            Trace::Vertical,
+            Trace::Horizontal,
+            Trace::BelowAndRight,
+            Trace::BelowAndLeft,
+            Trace::AboveAndRight,
+            Trace::AboveAndLeft,
+        ])
+    }
+}
+#[derive(PartialEq, Debug, Copy, Clone)]
+enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+impl Trace {
+    // Given a damaged node in the middle of these two
+    fn connects_in_direction(&self) -> Vec<Direction> {
+        match &self {
+            Trace::Obstructed => vec![],
+            Trace::Vertical => vec![Direction::Up, Direction::Down],
+            Trace::Horizontal => vec![Direction::Left, Direction::Right],
+            Trace::Damaged => vec![], //TODO: find out if this is ok
+            Trace::BelowAndRight => vec![Direction::Down, Direction::Right],
+            Trace::BelowAndLeft => vec![Direction::Down, Direction::Left],
+            Trace::AboveAndRight => vec![Direction::Up, Direction::Right],
+            Trace::AboveAndLeft => vec![Direction::Up, Direction::Left],
+        }
+    }
 }
 type Board = Vec<Vec<Trace>>;
 fn parse_input(input: &str) -> Board {
@@ -45,7 +80,81 @@ fn parse_input(input: &str) -> Board {
         })
         .collect()
 }
-fn fix_board_and_print(board: Board) -> usize {
+type Point = (isize, isize);
+fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
+    let Some(Trace::Damaged) = board.get(p.0 as usize).and_then(|v| v.get(p.1 as usize)) else {
+        return 0;
+    };
+    let mut potential = Trace::connectables();
+    let up = (p.0 - 1, p.1);
+    if 0 <= up.0 && up.0 < board.len() as isize {
+        if 0 <= up.1 && up.1 < board.len() as isize {
+            let acceptable_directions = board[up.0 as usize][up.1 as usize].connects_in_direction();
+            if acceptable_directions.contains(&Direction::Down) {
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+        }
+    }
+    let down = (p.0 + 1, p.1);
+    if 0 <= down.0 && down.0 < board.len() as isize {
+        if 0 <= down.1 && down.1 < board.len() as isize {
+            let acceptable_directions =
+                board[down.0 as usize][down.1 as usize].connects_in_direction();
+            if acceptable_directions.contains(&Direction::Up) {
+                potential.remove(&Trace::Horizontal);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::BelowAndRight);
+            }
+        }
+    }
+    let right = (p.0, p.1 + 1);
+    if 0 <= right.0 && right.0 < board.len() as isize {
+        if 0 <= right.1 && right.1 < board.len() as isize {
+            let acceptable_directions =
+                board[right.0 as usize][right.1 as usize].connects_in_direction();
+            if acceptable_directions.contains(&Direction::Left) {
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
+            }
+        }
+    }
+    let left = (p.0 - 1, p.1);
+    if 0 <= left.0 && left.0 < board.len() as isize {
+        if 0 <= left.1 && left.1 < board.len() as isize {
+            let acceptable_directions =
+                board[left.0 as usize][left.1 as usize].connects_in_direction();
+            if acceptable_directions.contains(&Direction::Right) {
+                potential.remove(&Trace::Vertical);
+                potential.remove(&Trace::BelowAndRight);
+                potential.remove(&Trace::AboveAndRight);
+            }
+        }
+    }
+    if potential.len() == 1 {
+        let deduced = potential.iter().next().unwrap();
+        board[p.0 as usize][p.1 as usize] = *deduced;
+        return 1;
+    }
+    0
+}
+fn fix_board_and_print(mut board: Board) -> usize {
+    let size = board[0].len(); // input is square I checked
+    loop {
+        let mut deductions = 0;
+        for row in 0..size {
+            for col in 0..size {
+                deductions += deduce_board_update_at(&mut board, (row as isize, col as isize));
+            }
+        }
+        // keep deducing til we can't deduce no more.
+        if deductions == 0 {
+            break;
+        }
+    }
+    // then we need to time the printing of the board itself
     0
 }
 
