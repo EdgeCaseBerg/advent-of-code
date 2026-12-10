@@ -14,12 +14,12 @@ fn part1(input: &str) -> usize {
 fn part2(input: &str) -> usize {
     let initial_board = parse_input(input);
     let mut board = fix_board_via_deductions(initial_board);
-    let board = fix_board_via_trialnerror(board);
     let num_damaged: usize = board
         .iter()
         .map(|r| r.iter().filter(|t| t.is_damaged()).count())
         .sum();
     eprintln!("damaged traces to fix {num_damaged}");
+    let board = fix_board_via_trialnerror(board);
     // then we need to time the printing of the board itself
     debug_print_board(&board);
     time_to_print(&board)
@@ -376,9 +376,9 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
         potential.remove(&Trace::BelowAndLeft);
         potential.remove(&Trace::AboveAndLeft);
     }
-    if (2, 6) == p {
-        eprintln!("{:?}", potential);
-    }
+    // if (2, 6) == p {
+    //     eprintln!("{:?}", potential);
+    // }
     // eprintln!("AAAAAAAAAAAAAAAAA");
     // debug_print_board(&board);
     // Some specific pairs need a little more than a single thing to think about:
@@ -444,26 +444,29 @@ fn time_to_print(board: &Board) -> usize {
     time
 }
 fn debug_print_board(board: &Board) {
+    eprintln!("DEBUGDEBUGDEBUG");
     board.iter().for_each(|row| {
         row.iter().for_each(|cell| {
             eprint!("{}", cell.print());
         });
         eprintln!("");
     });
+    eprintln!("DEBUGDEBUGDEBUG");
 }
-fn fix_board_via_trialnerror(mut board: Board) -> Board {
-    let num_damaged: usize = board
+fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
+    let num_damaged: usize = initial_board
         .iter()
         .map(|r| r.iter().filter(|t| t.is_damaged()).count())
         .sum();
-    eprintln!("damaged traces to fix {num_damaged}");
+    // eprintln!("damaged traces to fix {num_damaged}");
     let mut q = vec![(
         (0, 0),
-        board.clone(),
+        initial_board.clone(),
         num_damaged,
         Direction::Up,
         HashSet::new(),
     )];
+    eprintln!("gogo");
     while let Some((position, board, num_damaged, came_from, mut seen)) = q.pop() {
         if num_damaged == 0 {
             return board;
@@ -479,13 +482,17 @@ fn fix_board_via_trialnerror(mut board: Board) -> Board {
         if seen.contains(&position) {
             continue;
         }
+        eprintln!("processing {position:?} damaged: {num_damaged}");
+        debug_print_board(&board);
         seen.insert(position);
 
+        // from our current position what directions can we go?
         let directions_to_expore: Vec<_> = board[position.0][position.1]
             .connects_in_direction()
             .into_iter()
             .filter(|d| *d != came_from)
             .collect();
+        eprintln!("directions_to_expore: {:?}", directions_to_expore);
         for direction in directions_to_expore {
             let (dx, dy) = direction.delta();
             let new_r = position.0 as isize + dx;
@@ -499,32 +506,27 @@ fn fix_board_via_trialnerror(mut board: Board) -> Board {
             }
             let new_r = new_r as usize;
             let new_c = new_c as usize;
-            if board[position.0][position.1].is_damaged() {
+            // is the tile we're about to move to damaged?
+            if board[new_r][new_c].is_damaged() {
+                // we are about to move in direction d, which shapes can we move into?
                 let potential_traces = direction.can_enter_into();
-                if potential_traces.contains(&board[new_r][new_c])
-                    || board[new_r][new_c].is_damaged()
-                {
-                    // if the trace is not damaged and is already set. we should just follow it.
-                    // if the trace is unknown, then we need to just visit all the potentials to see which work
-                    for trace in potential_traces {
-                        let mut new_board_state = board.clone();
-                        new_board_state[position.0][position.1] = trace;
-                        q.push((
-                            (new_r, new_c),
-                            new_board_state,
-                            num_damaged - 1,
-                            direction,
-                            seen.clone(),
-                        ));
-                    }
-                } else {
-                    // if the trace is NOT one we can enter and the target position isn't damaged, then
-                    // we're trying to enter a trace from a connection that can't connect to it and the
-                    // board is in an invalid configuration. Therefore this path sucks and we should
-                    // backtrack away from what we've done.
-                    continue;
+
+                // if the trace is not damaged and is already set. we should just follow it.
+                // if the trace is unknown, then we need to just visit all the potentials to see which work
+                eprintln!("from {position:?} to ({new_r},{new_c})");
+                for trace in potential_traces {
+                    let mut new_board_state = board.clone();
+                    new_board_state[new_r][new_c] = trace;
+                    q.push((
+                        (new_r, new_c),
+                        new_board_state,
+                        num_damaged - 1,
+                        direction,
+                        seen.clone(),
+                    ));
                 }
             } else {
+                // visit the tile so we can walk along the path
                 let mut new_board_state = board.clone();
                 q.push((
                     (new_r, new_c),
@@ -536,7 +538,7 @@ fn fix_board_via_trialnerror(mut board: Board) -> Board {
             }
         }
     }
-    board
+    initial_board
 }
 
 #[cfg(test)]
@@ -724,6 +726,7 @@ L-J#LJ
     }
     #[test]
     fn part2_example_large() {
+        todo!();
         let broken = "F7F-.....7
 |||F..|L..
 ..||FJL-..
