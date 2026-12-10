@@ -21,7 +21,7 @@ fn part2(input: &str) -> usize {
     eprintln!("damaged traces to fix {num_damaged}");
     let board = fix_board_via_trialnerror(board);
     // then we need to time the printing of the board itself
-    debug_print_board(&board);
+    // debug_print_board(&board);
     time_to_print(&board)
 }
 #[derive(Debug, Copy, Clone, PartialEq, Hash, Eq)]
@@ -98,6 +98,15 @@ impl Direction {
             Direction::Down => (1, 0),
             Direction::Left => (0, -1),
             Direction::Right => (0, 1),
+        }
+    }
+    fn flip(&self) -> Direction {
+        use Direction::*;
+        match self {
+            Up => Down,
+            Down => Up,
+            Left => Right,
+            Right => Left,
         }
     }
 }
@@ -469,6 +478,9 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
     eprintln!("gogo");
     while let Some((position, board, num_damaged, came_from, mut seen)) = q.pop() {
         if num_damaged == 0 {
+            // we need to do the final solve.
+            eprintln!("dmg");
+            debug_print_board(&board);
             return board;
         }
         if position.0 < 0
@@ -483,7 +495,6 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
             continue;
         }
         eprintln!("processing {position:?} damaged: {num_damaged}");
-        debug_print_board(&board);
         seen.insert((position, came_from));
 
         assert!(board[position.0][position.1] != Trace::Damaged);
@@ -492,9 +503,9 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
         let directions_to_expore: Vec<_> = board[position.0][position.1]
             .connects_in_direction()
             .into_iter()
-            .filter(|d| *d != came_from)
             .collect();
         eprintln!("directions_to_expore: {:?}", directions_to_expore);
+        debug_print_board(&board);
         for direction in directions_to_expore {
             let (dx, dy) = direction.delta();
             let new_r = position.0 as isize + dx;
@@ -517,6 +528,9 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
                 // if the trace is unknown, then we need to just visit all the potentials to see which work
                 eprintln!("from {position:?} to ({new_r},{new_c})");
                 for trace in potential_traces {
+                    if !valid_placement(&board, trace, (new_r, new_c)) {
+                        continue;
+                    }
                     let mut new_board_state = board.clone();
                     new_board_state[new_r][new_c] = trace;
                     q.push((
@@ -541,6 +555,43 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
         }
     }
     initial_board
+}
+
+fn valid_placement(board: &Board, trace: Trace, center: (usize, usize)) -> bool {
+    // a placement is valid if the trace to place has no bad connections from
+    // anything surrounded it
+    for d in [
+        Direction::Up,
+        Direction::Down,
+        Direction::Right,
+        Direction::Left,
+    ] {
+        let (dx, dy) = d.delta();
+        let other_r = center.0 as isize + dx;
+        let other_c = center.1 as isize + dy;
+        // if we're trying to move off the board, dont do that :)
+        if !board
+            .get(other_r as usize)
+            .is_some_and(|v| v.get(other_c as usize).is_some())
+        {
+            continue;
+        }
+        let other_r = other_r as usize;
+        let other_c = other_c as usize;
+        let other = board[other_r][other_c];
+        let to_place = trace;
+        let can_connect_in_this_direction = other.connects_in_direction().contains(&d);
+        let wants_to_connect_in_this_direction =
+            to_place.connects_in_direction().contains(&d.flip());
+        if can_connect_in_this_direction != wants_to_connect_in_this_direction {
+            eprintln!(
+                "cant place {trace:?} at {center:?} because (c,w) = ({can_connect_in_this_direction},{wants_to_connect_in_this_direction})"
+            );
+            return false;
+        }
+    }
+    eprintln!("can place {trace:?} at {center:?}");
+    true
 }
 
 #[cfg(test)]
