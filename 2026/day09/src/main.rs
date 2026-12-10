@@ -243,8 +243,8 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
             }
             Trace::Horizontal => {
                 potential.remove(&Trace::Vertical);
-                potential.remove(&Trace::BelowAndRight);
-                potential.remove(&Trace::AboveAndRight);
+                potential.remove(&Trace::BelowAndLeft);
+                potential.remove(&Trace::AboveAndLeft);
             }
             Trace::BelowAndRight => {
                 // F
@@ -332,9 +332,33 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
         potential.remove(&Trace::BelowAndLeft);
         potential.remove(&Trace::AboveAndLeft);
     }
-    if (3, 2) == p {
+    if (2, 6) == p {
         eprintln!("{:?}", potential);
     }
+    // eprintln!("AAAAAAAAAAAAAAAAA");
+    // debug_print_board(&board);
+    // Some specific pairs need a little more than a single thing to think about:
+    if let Some(Trace::Horizontal) = board
+        .get(right.0 as usize)
+        .and_then(|row| row.get(right.1 as usize))
+        && let Some(Trace::Horizontal) = board
+            .get(left.0 as usize)
+            .and_then(|row| row.get(left.1 as usize))
+    {
+        board[p.0 as usize][p.1 as usize] = Trace::Horizontal;
+        return 1;
+    }
+    if let Some(Trace::Vertical) = board
+        .get(up.0 as usize)
+        .and_then(|row| row.get(up.1 as usize))
+        && let Some(Trace::Vertical) = board
+            .get(down.0 as usize)
+            .and_then(|row| row.get(down.1 as usize))
+    {
+        board[p.0 as usize][p.1 as usize] = Trace::Vertical;
+        return 1;
+    }
+
     if potential.len() == 1 {
         let deduced = potential.iter().next().unwrap();
         board[p.0 as usize][p.1 as usize] = *deduced;
@@ -357,13 +381,8 @@ fn fix_board_and_print(mut board: Board) -> usize {
             break;
         }
     }
-    board.iter().for_each(|row| {
-        row.iter().for_each(|cell| {
-            eprint!("{}", cell.print());
-        });
-        eprintln!("");
-    });
     // then we need to time the printing of the board itself
+    debug_print_board(&board);
     time_to_print(&board)
 }
 fn time_to_print(board: &Board) -> usize {
@@ -375,6 +394,14 @@ fn time_to_print(board: &Board) -> usize {
         }
     }
     time
+}
+fn debug_print_board(board: &Board) {
+    board.iter().for_each(|row| {
+        row.iter().for_each(|cell| {
+            eprint!("{}", cell.print());
+        });
+        eprintln!("");
+    });
 }
 
 #[cfg(test)]
@@ -426,17 +453,6 @@ L...#...-.
             1853455
         );
     }
-    // F7F-.....7
-    // |||F..|L..
-    // .J||..J-..
-    // |FJLJF-..J
-    // LJF7#L..-7
-    // F-JL7-.F7|
-    // |F7#L..|||
-    // |||F....LJ
-    // ||||..-.-7
-    // LJLJL.-.-J
-
     #[test]
     fn example3() {
         assert_eq!(
@@ -450,8 +466,7 @@ F..JF-.F7|
 |F7#L..|||
 |||F...JLJ
 ||||..---7
-LJLJL----J
-"
+LJLJL----J"
             ),
             1853455
         );
@@ -503,5 +518,52 @@ L..#
             ),
             63129
         );
+    }
+    #[test]
+    fn uber_test() {
+        let cases = [
+            (
+                "reverse funnel",
+                "#..#
+....
+L..J",
+                63121,
+            ),
+            (
+                "example from page",
+                "F-7#F7
+L.....
+F..JF.
+L..7..
+F.....
+L-J#LJ
+",
+                290521,
+            ),
+            (
+                "frog",
+                "...#..
+......
+F...F.
+L..7..
+......
+...#..",
+                0,
+            ),
+            (
+                "staircase",
+                "F..7
+....
+.#..
+L.-J",
+                0,
+            ),
+        ];
+        cases.into_iter().for_each(|(name, input, expected)| {
+            eprintln!("trying {name}");
+            let out = part1(&input);
+            assert_eq!(out, expected);
+            eprintln!("{name} success");
+        })
     }
 }
