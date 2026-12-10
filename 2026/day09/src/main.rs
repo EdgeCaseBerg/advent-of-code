@@ -15,6 +15,11 @@ fn part2(input: &str) -> usize {
     let initial_board = parse_input(input);
     let mut board = fix_board_via_deductions(initial_board);
     let board = fix_board_via_trialnerror(board);
+    let num_damaged: usize = board
+        .iter()
+        .map(|r| r.iter().filter(|t| t.is_damaged()).count())
+        .sum();
+    eprintln!("damaged traces to fix {num_damaged}");
     // then we need to time the printing of the board itself
     debug_print_board(&board);
     time_to_print(&board)
@@ -73,6 +78,29 @@ enum Direction {
     Left,
     Right,
 }
+impl Direction {
+    // when you want to move in direction <self>, what can you enter into?
+    fn can_enter_into(&self) -> Vec<Trace> {
+        match self {
+            Direction::Up => vec![Trace::Vertical, Trace::BelowAndLeft, Trace::BelowAndRight],
+            Direction::Down => vec![Trace::Vertical, Trace::AboveAndLeft, Trace::AboveAndRight],
+            Direction::Right => vec![Trace::Horizontal, Trace::AboveAndLeft, Trace::BelowAndLeft],
+            Direction::Left => vec![
+                Trace::Horizontal,
+                Trace::AboveAndRight,
+                Trace::BelowAndRight,
+            ],
+        }
+    }
+    fn delta(&self) -> (isize, isize) {
+        match self {
+            Direction::Up => (-1, 0),
+            Direction::Down => (1, 0),
+            Direction::Left => (0, -1),
+            Direction::Right => (0, 1),
+        }
+    }
+}
 impl Trace {
     // THIS trace can be connected to in the following directions
     fn connects_in_direction(&self) -> Vec<Direction> {
@@ -80,11 +108,22 @@ impl Trace {
             Trace::Obstructed => vec![],
             Trace::Vertical => vec![Direction::Up, Direction::Down],
             Trace::Horizontal => vec![Direction::Left, Direction::Right],
-            Trace::Damaged => vec![], //TODO: find out if this is ok
+            Trace::Damaged => vec![
+                Direction::Up,
+                Direction::Left,
+                Direction::Right,
+                Direction::Down,
+            ],
             Trace::BelowAndRight => vec![Direction::Down, Direction::Right],
             Trace::BelowAndLeft => vec![Direction::Down, Direction::Left],
             Trace::AboveAndRight => vec![Direction::Up, Direction::Right],
             Trace::AboveAndLeft => vec![Direction::Up, Direction::Left],
+        }
+    }
+    fn is_damaged(&self) -> bool {
+        match self {
+            Trace::Damaged => true,
+            _ => false,
         }
     }
 }
@@ -413,6 +452,90 @@ fn debug_print_board(board: &Board) {
     });
 }
 fn fix_board_via_trialnerror(mut board: Board) -> Board {
+    let num_damaged: usize = board
+        .iter()
+        .map(|r| r.iter().filter(|t| t.is_damaged()).count())
+        .sum();
+    eprintln!("damaged traces to fix {num_damaged}");
+    let mut q = vec![(
+        (0, 0),
+        board.clone(),
+        num_damaged,
+        Direction::Up,
+        HashSet::new(),
+    )];
+    while let Some((position, board, num_damaged, came_from, mut seen)) = q.pop() {
+        if num_damaged == 0 {
+            return board;
+        }
+        if position.0 < 0
+            || position.0 > board.len() - 1
+            || position.1 < 0
+            || position.1 > board.len() - 1
+        {
+            continue;
+        }
+        // no cycles or loops.
+        if seen.contains(&position) {
+            continue;
+        }
+        seen.insert(position);
+
+        let directions_to_expore: Vec<_> = board[position.0][position.1]
+            .connects_in_direction()
+            .into_iter()
+            .filter(|d| *d != came_from)
+            .collect();
+        for direction in directions_to_expore {
+            let (dx, dy) = direction.delta();
+            let new_r = position.0 as isize + dx;
+            let new_c = position.1 as isize + dy;
+            // if we're trying to move off the board, dont do that :)
+            if !board
+                .get(new_r as usize)
+                .is_some_and(|v| v.get(new_c as usize).is_some())
+            {
+                continue;
+            }
+            let new_r = new_r as usize;
+            let new_c = new_c as usize;
+            if board[position.0][position.1].is_damaged() {
+                let potential_traces = direction.can_enter_into();
+                if potential_traces.contains(&board[new_r][new_c])
+                    || board[new_r][new_c].is_damaged()
+                {
+                    // if the trace is not damaged and is already set. we should just follow it.
+                    // if the trace is unknown, then we need to just visit all the potentials to see which work
+                    for trace in potential_traces {
+                        let mut new_board_state = board.clone();
+                        new_board_state[position.0][position.1] = trace;
+                        q.push((
+                            (new_r, new_c),
+                            new_board_state,
+                            num_damaged - 1,
+                            direction,
+                            seen.clone(),
+                        ));
+                    }
+                } else {
+                    // if the trace is NOT one we can enter and the target position isn't damaged, then
+                    // we're trying to enter a trace from a connection that can't connect to it and the
+                    // board is in an invalid configuration. Therefore this path sucks and we should
+                    // backtrack away from what we've done.
+                    continue;
+                }
+            } else {
+                let mut new_board_state = board.clone();
+                q.push((
+                    (new_r, new_c),
+                    new_board_state,
+                    num_damaged,
+                    direction,
+                    seen.clone(),
+                ));
+            }
+        }
+    }
     board
 }
 
