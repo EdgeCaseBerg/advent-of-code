@@ -486,6 +486,8 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
         debug_print_board(&board);
         seen.insert((position, came_from));
 
+        assert!(board[position.0][position.1] != Trace::Damaged);
+
         // from our current position what directions can we go?
         let directions_to_expore: Vec<_> = board[position.0][position.1]
             .connects_in_direction()
