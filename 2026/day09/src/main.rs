@@ -71,7 +71,7 @@ impl Trace {
         }
     }
 }
-#[derive(PartialEq, Debug, Copy, Clone)]
+#[derive(PartialEq, Debug, Copy, Clone, Hash, Eq)]
 enum Direction {
     Up,
     Down,
@@ -479,12 +479,12 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
             continue;
         }
         // no cycles or loops.
-        if seen.contains(&position) {
+        if seen.contains(&(position, came_from)) {
             continue;
         }
         eprintln!("processing {position:?} damaged: {num_damaged}");
         debug_print_board(&board);
-        seen.insert(position);
+        seen.insert((position, came_from));
 
         // from our current position what directions can we go?
         let directions_to_expore: Vec<_> = board[position.0][position.1]
