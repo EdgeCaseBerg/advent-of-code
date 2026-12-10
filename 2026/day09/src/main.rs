@@ -579,13 +579,16 @@ fn valid_placement(board: &Board, trace: Trace, center: (usize, usize)) -> bool 
         let other_r = other_r as usize;
         let other_c = other_c as usize;
         let other = board[other_r][other_c];
+        if other.is_damaged() {
+            continue;
+        }
         let to_place = trace;
-        let can_connect_in_this_direction = other.connects_in_direction().contains(&d);
-        let wants_to_connect_in_this_direction =
-            to_place.connects_in_direction().contains(&d.flip());
+        let can_connect_in_this_direction = d.can_enter_into().contains(&other);
+        let wants_to_connect_in_this_direction = d.flip().can_enter_into().contains(&to_place);
+
         if can_connect_in_this_direction != wants_to_connect_in_this_direction {
             eprintln!(
-                "cant place {trace:?} at {center:?} because (c,w) = ({can_connect_in_this_direction},{wants_to_connect_in_this_direction})"
+                "cant place {trace:?} at {center:?} in direction {d:?} because {other:?} (c,w) = ({can_connect_in_this_direction},{wants_to_connect_in_this_direction})"
             );
             return false;
         }
@@ -779,7 +782,6 @@ L-J#LJ
     }
     #[test]
     fn part2_example_large() {
-        todo!();
         let broken = "F7F-.....7
 |||F..|L..
 ..||FJL-..
