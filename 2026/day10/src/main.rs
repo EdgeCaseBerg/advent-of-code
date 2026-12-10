@@ -8,6 +8,11 @@ fn main() {
 }
 
 fn part1(raw_data: &str) -> impl std::fmt::Display {
+    // it looks to me like , for each region, we need to compute the
+    // shortest path for each Robot -> Shelter, then sort those paths
+    // so that we can select the smallest set of Robot + Shelter combinations
+    // to get the minimal set of steps for each robot to take. Should be simple
+    // with djkistra
     0
 }
 
