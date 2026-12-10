@@ -12,7 +12,12 @@ fn part1(input: &str) -> usize {
     fix_board_and_print(initial_board)
 }
 fn part2(input: &str) -> usize {
-    0
+    let initial_board = parse_input(input);
+    let mut board = fix_board_via_deductions(initial_board);
+    let board = fix_board_via_trialnerror(board);
+    // then we need to time the printing of the board itself
+    debug_print_board(&board);
+    time_to_print(&board)
 }
 #[derive(Debug, Copy, Clone, PartialEq, Hash, Eq)]
 enum Trace {
@@ -366,7 +371,7 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
     }
     0
 }
-fn fix_board_via_deducations(mut board: Board) -> Board {
+fn fix_board_via_deductions(mut board: Board) -> Board {
     let size = board[0].len(); // input is square I checked
     loop {
         let mut deductions = 0;
@@ -384,7 +389,7 @@ fn fix_board_via_deducations(mut board: Board) -> Board {
     board
 }
 fn fix_board_and_print(mut board: Board) -> usize {
-    let board = fix_board_via_deducations(board);
+    let board = fix_board_via_deductions(board);
     // then we need to time the printing of the board itself
     debug_print_board(&board);
     time_to_print(&board)
@@ -406,6 +411,9 @@ fn debug_print_board(board: &Board) {
         });
         eprintln!("");
     });
+}
+fn fix_board_via_trialnerror(mut board: Board) -> Board {
+    board
 }
 
 #[cfg(test)]
