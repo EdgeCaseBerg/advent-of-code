@@ -366,7 +366,7 @@ fn deduce_board_update_at(board: &mut Board, p: Point) -> usize {
     }
     0
 }
-fn fix_board_and_print(mut board: Board) -> usize {
+fn fix_board_via_deducations(mut board: Board) -> Board {
     let size = board[0].len(); // input is square I checked
     loop {
         let mut deductions = 0;
@@ -381,6 +381,10 @@ fn fix_board_and_print(mut board: Board) -> usize {
             break;
         }
     }
+    board
+}
+fn fix_board_and_print(mut board: Board) -> usize {
+    let board = fix_board_via_deducations(board);
     // then we need to time the printing of the board itself
     debug_print_board(&board);
     time_to_print(&board)
