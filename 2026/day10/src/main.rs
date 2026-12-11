@@ -88,7 +88,7 @@ fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> usize {
     0
 }
 
-fn part1(raw_data: &str) -> impl std::fmt::Display {
+fn part1(raw_data: &str) -> usize {
     // it looks to me like , for each region, we need to compute the
     // shortest path for each Robot -> Shelter, then sort those paths
     // so that we can select the smallest set of Robot + Shelter combinations
@@ -99,7 +99,7 @@ fn part1(raw_data: &str) -> impl std::fmt::Display {
     0
 }
 
-fn part2(raw_data: &str) -> impl std::fmt::Display {
+fn part2(raw_data: &str) -> usize {
     0
 }
 
@@ -117,6 +117,26 @@ mod tests {
 ";
         let regions = parse(raw_data);
         regions[0].clone()
+    }
+    fn test_region_2() -> &'static str {
+        "#########################
+#@..#.#@....#@..#.#@....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....S#....S#....S#....S#
+#########################"
+    }
+    fn test_region_3() -> &'static str {
+        "#########################
+#@..#...#@....#.#@......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....S#.....#S#...#..S#
+#########################"
     }
     #[test]
     fn example_1_left() {
@@ -141,5 +161,11 @@ mod tests {
             12,
             path_length_to_goal_from(&region, robot_pos, shelter_pos)
         );
+    }
+    fn example_middle_fewest() {
+        assert_eq!(36, part1(test_region_2()));
+    }
+    fn example_bottom_fewest() {
+        assert_eq!(48, part1(test_region_3()));
     }
 }
