@@ -8,7 +8,7 @@ fn main() {
     eprintln!("{}", part2(&raw_data));
 }
 type Region = Vec<Vec<Tile>>;
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum Tile {
     Crystal,
     Path,
@@ -93,7 +93,7 @@ fn robot_may_move_to(p: Point, in_region: &Region) -> bool {
         _ => false,
     }
 }
-fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> usize {
+fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> Option<usize> {
     let mut q = vec![];
     let mut seen = HashSet::new();
     q.push((from, 0));
@@ -113,18 +113,36 @@ fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> usize {
                 continue;
             };
             if robot_may_move_to(target, &board) {
-                match tile {
-                    Tile::Shelter => {
-                        potential_shelter_steps.push(steps + 1);
-                    }
-                    _ => {
-                        q.push((target, steps + 1));
-                    }
+                if target == to {
+                    potential_shelter_steps.push(steps + 1);
+                    seen.insert(target);
+                } else {
+                    q.push((target, steps + 1));
                 }
             }
         }
     }
-    *potential_shelter_steps.iter().min().unwrap() as usize
+    // eprintln!("steps: {:?}", (from, to, &potential_shelter_steps));
+    potential_shelter_steps.iter().min().map(|s| *s as usize)
+}
+fn locations_of(region: &Region, ttype: Tile) -> Vec<Point> {
+    region
+        .iter()
+        .enumerate()
+        .map(|(r, row)| {
+            row.iter()
+                .enumerate()
+                .filter_map(|(c, &tile)| {
+                    if tile == ttype {
+                        Some((r as isize, c as isize))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        })
+        .flatten()
+        .collect()
 }
 
 fn part1(raw_data: &str) -> usize {
@@ -135,7 +153,32 @@ fn part1(raw_data: &str) -> usize {
     // with djkistra
     let regions = parse(raw_data);
     print_region(&regions[0]);
-    0
+    let mut total_mult = 1;
+    for region in regions {
+        let robot_positions = locations_of(&region, Tile::Robot);
+        let mut shelter_positions = locations_of(&region, Tile::Shelter);
+        let mut min_steps = 0;
+        for robot in robot_positions {
+            let closest_shelter = shelter_positions
+                .iter()
+                .map(|&shelter| {
+                    // min steps to this shelter
+                    (
+                        path_length_to_goal_from(&region, robot, shelter).unwrap_or(usize::MAX),
+                        shelter,
+                    )
+                })
+                .min_by_key(|t| t.0)
+                .expect("no shelters remain?");
+            min_steps += closest_shelter.0;
+            shelter_positions = shelter_positions
+                .into_iter()
+                .filter(|t| *t != closest_shelter.1)
+                .collect();
+        }
+        total_mult *= min_steps;
+    }
+    total_mult
 }
 
 fn part2(raw_data: &str) -> usize {
@@ -182,14 +225,20 @@ mod tests {
         let robot_pos = (1, 1);
         let shelter_pos = (5, 5);
         let region = test_region_1();
-        assert_eq!(8, path_length_to_goal_from(&region, robot_pos, shelter_pos));
+        assert_eq!(
+            Some(8),
+            path_length_to_goal_from(&region, robot_pos, shelter_pos)
+        );
     }
     #[test]
     fn example_2_middle() {
         let robot_pos = (1, 7);
         let shelter_pos = (5, 11);
         let region = test_region_1();
-        assert_eq!(8, path_length_to_goal_from(&region, robot_pos, shelter_pos));
+        assert_eq!(
+            Some(8),
+            path_length_to_goal_from(&region, robot_pos, shelter_pos)
+        );
     }
     #[test]
     fn example_3_left() {
@@ -197,7 +246,7 @@ mod tests {
         let shelter_pos = (5, 17);
         let region = test_region_1();
         assert_eq!(
-            12,
+            Some(12),
             path_length_to_goal_from(&region, robot_pos, shelter_pos)
         );
     }
