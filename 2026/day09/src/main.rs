@@ -19,7 +19,8 @@ fn part2(input: &str) -> usize {
         .map(|r| r.iter().filter(|t| t.is_damaged()).count())
         .sum();
     eprintln!("damaged traces to fix {num_damaged}");
-    let board = fix_board_via_trialnerror(board);
+    let mut board = fix_board_via_deducations_and_backtracking(board);
+    // let board = fix_board_via_trialnerror(board);
     // then we need to time the printing of the board itself
     // debug_print_board(&board);
     time_to_print(&board)
@@ -428,7 +429,7 @@ fn fix_board_via_deductions(mut board: Board) -> Board {
                 deductions += deduce_board_update_at(&mut board, (row as isize, col as isize));
             }
         }
-        eprintln!("deductions so far: {}", deductions);
+        // eprintln!("deductions so far: {}", deductions);
         // keep deducing til we can't deduce no more.
         if deductions == 0 {
             break;
@@ -475,12 +476,10 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
         Direction::Up,
         HashSet::new(),
     )];
-    eprintln!("gogo");
     while let Some((position, board, num_damaged, came_from, mut seen)) = q.pop() {
         if num_damaged == 0 {
-            // we need to do the final solve.
+            // we need to do the final solve?
             eprintln!("dmg");
-            debug_print_board(&board);
             return board;
         }
         if position.0 < 0
@@ -494,7 +493,7 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
         if seen.contains(&(position, came_from)) {
             continue;
         }
-        eprintln!("processing {position:?} damaged: {num_damaged}");
+        // eprintln!("processing {position:?} damaged: {num_damaged}");
         seen.insert((position, came_from));
 
         assert!(board[position.0][position.1] != Trace::Damaged);
@@ -504,8 +503,8 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
             .connects_in_direction()
             .into_iter()
             .collect();
-        eprintln!("directions_to_expore: {:?}", directions_to_expore);
-        debug_print_board(&board);
+        // eprintln!("directions_to_expore: {:?}", directions_to_expore);
+        // debug_print_board(&board);
         for direction in directions_to_expore {
             let (dx, dy) = direction.delta();
             let new_r = position.0 as isize + dx;
@@ -526,9 +525,9 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
 
                 // if the trace is not damaged and is already set. we should just follow it.
                 // if the trace is unknown, then we need to just visit all the potentials to see which work
-                eprintln!("from {position:?} to ({new_r},{new_c})");
+                // eprintln!("from {position:?} to ({new_r},{new_c})");
                 for trace in potential_traces {
-                    if !valid_placement(&board, trace, (new_r, new_c)) {
+                    if !valid_placement_trialnerror(&board, trace, (new_r, new_c)) {
                         continue;
                     }
                     let mut new_board_state = board.clone();
@@ -556,8 +555,7 @@ fn fix_board_via_trialnerror(mut initial_board: Board) -> Board {
     }
     initial_board
 }
-
-fn valid_placement(board: &Board, trace: Trace, center: (usize, usize)) -> bool {
+fn valid_placement_trialnerror(board: &Board, trace: Trace, center: (usize, usize)) -> bool {
     // a placement is valid if the trace to place has no bad connections from
     // anything surrounded it
     for d in [
@@ -587,14 +585,322 @@ fn valid_placement(board: &Board, trace: Trace, center: (usize, usize)) -> bool 
         let wants_to_connect_in_this_direction = d.flip().can_enter_into().contains(&to_place);
 
         if can_connect_in_this_direction != wants_to_connect_in_this_direction {
-            eprintln!(
-                "cant place {trace:?} at {center:?} in direction {d:?} because {other:?} (c,w) = ({can_connect_in_this_direction},{wants_to_connect_in_this_direction})"
-            );
+            // eprintln!(
+            //     "cant place {trace:?} at {center:?} in direction {d:?} because {other:?} (c,w) = ({can_connect_in_this_direction},{wants_to_connect_in_this_direction})"
+            // );
             return false;
         }
     }
-    eprintln!("can place {trace:?} at {center:?}");
+    // eprintln!("can place {trace:?} at {center:?}");
     true
+}
+
+// trial and error WILL WORK eventually but not for A LONG time, so
+// do some backtracking instead
+fn fix_board_via_deducations_and_backtracking(mut board: Board) -> Board {
+    let size = board[0].len(); // input is square I checked
+    loop {
+        let mut deductions = 0;
+        for row in 0..size {
+            for col in 0..size {
+                deductions += deduce_backtracking(&mut board, (row as isize, col as isize));
+                deductions += deduce_board_update_at(&mut board, (row as isize, col as isize));
+            }
+        }
+        // eprintln!("deductions so far: {}", deductions);
+        // keep deducing til we can't deduce no more.
+        if deductions == 0 {
+            break;
+        }
+    }
+    board
+}
+fn deduce_backtracking(board: &mut Board, p: Point) -> usize {
+    let Some(Trace::Damaged) = board.get(p.0 as usize).and_then(|v| v.get(p.1 as usize)) else {
+        return 0;
+    };
+    // We primarily care about determining what is blocked to us in each direction:
+    let up = (p.0 - 1, p.1);
+    let mut up_status = board
+        .get(up.0 as usize)
+        .and_then(|row| row.get(up.1 as usize))
+        .map(|&trace| status_for_trace_and_position(trace, Direction::Up))
+        .unwrap_or(ConnectionStatus::Blocked);
+    let down = (p.0 + 1, p.1);
+    let mut down_status = board
+        .get(down.0 as usize)
+        .and_then(|row| row.get(down.1 as usize))
+        .map(|&trace| status_for_trace_and_position(trace, Direction::Down))
+        .unwrap_or(ConnectionStatus::Blocked);
+    let right = (p.0, p.1 + 1);
+    let mut right_status = board
+        .get(right.0 as usize)
+        .and_then(|row| row.get(right.1 as usize))
+        .map(|&trace| status_for_trace_and_position(trace, Direction::Right))
+        .unwrap_or(ConnectionStatus::Blocked);
+    let left = (p.0, p.1 - 1);
+    let mut left_status = board
+        .get(left.0 as usize)
+        .and_then(|row| row.get(left.1 as usize))
+        .map(|&trace| status_for_trace_and_position(trace, Direction::Left))
+        .unwrap_or(ConnectionStatus::Blocked);
+    let valid = vec![up_status, down_status, right_status, left_status]
+        .into_iter()
+        .filter(|&s| s == ConnectionStatus::Valid)
+        .count();
+    let open = vec![up_status, down_status, right_status, left_status]
+        .into_iter()
+        .filter(|&s| s == ConnectionStatus::Open)
+        .count();
+    let closed = vec![up_status, down_status, right_status, left_status]
+        .into_iter()
+        .filter(|&s| s == ConnectionStatus::Blocked)
+        .count();
+    // But also, there's a special case that triggers backtracking:
+    if let (1, 2, 1) = (valid, open, closed) {
+        // If 1 direction is already set, but 2 are open and one's closed
+        // then we know that ONE of those two must be the one we should take
+        // and in order to figure out which one, we need to follow our trace
+        // connections backwards. Since the ENTIRE trace grid is one loop,
+        // eventually we'll land back on a damaged tile, and if that matches
+        // one of the directions away from our currently considered tile, then
+        // we've successfully looped through the circuit back to ourselves
+        // and so we mark THAT direction we just came back in through as blocked
+        // because there can't be a closed loop and us still have that 2nd open
+        // connection to fill in. Thus, we eliminate 1 of the 2 open paths and
+        // when we do our regular deductions below, we can sort out which shape
+        // we should put in so that we can avoid an early close to the overall
+        // loop we're in.
+        let first_step_to_trek = vec![
+            (up_status, up),
+            (down_status, down),
+            (left_status, left),
+            (right_status, right),
+        ]
+        .into_iter()
+        .find(|t| t.0 == ConnectionStatus::Valid)
+        .map(|t| t.1)
+        .unwrap();
+        let q = backtrack(&board, first_step_to_trek, p);
+        let direction_to_backtrack = vec![
+            (up == q, Direction::Up),
+            (down == q, Direction::Down),
+            (left == q, Direction::Left),
+            (right == q, Direction::Right),
+        ]
+        .into_iter()
+        .find(|t| t.0)
+        .map(|t| t.1);
+        // Mark what was once open, as closed, as proven by backtracking,
+        // thus causing 2 open and 2 closed, therefore solvable in our
+        // usual deduction pass.
+        match direction_to_backtrack {
+            Some(Direction::Up) => {
+                up_status = ConnectionStatus::Blocked;
+            }
+            Some(Direction::Down) => {
+                down_status = ConnectionStatus::Blocked;
+            }
+            Some(Direction::Right) => {
+                right_status = ConnectionStatus::Blocked;
+            }
+            Some(Direction::Left) => {
+                left_status = ConnectionStatus::Blocked;
+            }
+            _ => {}
+        }
+    }
+    // Now lets use those statuses to select the potential
+    // traces that could exist. Doing it by negatives was confusing
+    // in part 1, so let's flip it instead;
+    let mut potential = HashSet::new();
+    if up_status.is_valid()
+        && right_status.is_valid()
+        && !left_status.is_valid()
+        && !down_status.is_valid()
+    {
+        potential.insert(Trace::AboveAndRight);
+    }
+    if !up_status.is_blocked()
+        && !right_status.is_blocked()
+        && left_status.is_blocked()
+        && down_status.is_blocked()
+    {
+        potential.insert(Trace::AboveAndRight);
+    }
+    if up_status.is_valid()
+        && left_status.is_valid()
+        && !right_status.is_valid()
+        && !down_status.is_valid()
+    {
+        potential.insert(Trace::AboveAndLeft);
+    }
+    if !up_status.is_blocked()
+        && !left_status.is_blocked()
+        && right_status.is_blocked()
+        && down_status.is_blocked()
+    {
+        potential.insert(Trace::AboveAndLeft);
+    }
+    if down_status.is_valid()
+        && right_status.is_valid()
+        && !left_status.is_valid()
+        && !up_status.is_valid()
+    {
+        potential.insert(Trace::BelowAndRight);
+    }
+    if !down_status.is_blocked()
+        && !right_status.is_blocked()
+        && left_status.is_blocked()
+        && up_status.is_blocked()
+    {
+        potential.insert(Trace::BelowAndRight);
+    }
+    if down_status.is_valid()
+        && left_status.is_valid()
+        && !right_status.is_valid()
+        && !up_status.is_valid()
+    {
+        potential.insert(Trace::BelowAndLeft);
+    }
+    if !down_status.is_blocked()
+        && !left_status.is_blocked()
+        && right_status.is_blocked()
+        && up_status.is_blocked()
+    {
+        potential.insert(Trace::BelowAndLeft);
+    }
+    if down_status.is_valid()
+        && up_status.is_valid()
+        && !right_status.is_valid()
+        && !left_status.is_valid()
+    {
+        potential.insert(Trace::Vertical);
+    }
+    if !down_status.is_blocked()
+        && !up_status.is_blocked()
+        && right_status.is_blocked()
+        && left_status.is_blocked()
+    {
+        potential.insert(Trace::Vertical);
+    }
+    if left_status.is_valid()
+        && right_status.is_valid()
+        && !down_status.is_valid()
+        && !up_status.is_valid()
+    {
+        potential.insert(Trace::Horizontal);
+    }
+    if !left_status.is_blocked()
+        && !right_status.is_blocked()
+        && down_status.is_blocked()
+        && up_status.is_blocked()
+    {
+        potential.insert(Trace::Horizontal);
+    }
+    if potential.len() == 1 {
+        let trace_to_place = potential.iter().next().unwrap();
+        board[p.0 as usize][p.1 as usize] = *trace_to_place;
+        1
+    } else {
+        0
+    }
+}
+#[derive(Copy, Debug, Clone, Eq, PartialEq)]
+enum ConnectionStatus {
+    Valid,
+    Open,
+    Blocked,
+}
+impl ConnectionStatus {
+    fn is_valid(&self) -> bool {
+        match self {
+            ConnectionStatus::Valid => true,
+            _ => false,
+        }
+    }
+    fn is_blocked(&self) -> bool {
+        match self {
+            ConnectionStatus::Blocked => true,
+            _ => false,
+        }
+    }
+}
+// trace t that is in the direction d from whatever point we're visiting
+fn status_for_trace_and_position(t: Trace, d: Direction) -> ConnectionStatus {
+    match (t, d) {
+        (Trace::Damaged, _) => ConnectionStatus::Open,
+        (Trace::Obstructed, _) => ConnectionStatus::Blocked,
+        (Trace::Vertical | Trace::BelowAndLeft | Trace::BelowAndRight, Direction::Up) => {
+            ConnectionStatus::Valid
+        }
+        (_, Direction::Up) => ConnectionStatus::Blocked,
+        (Trace::Horizontal | Trace::BelowAndLeft | Trace::AboveAndLeft, Direction::Right) => {
+            ConnectionStatus::Valid
+        }
+        (_, Direction::Right) => ConnectionStatus::Blocked,
+        (Trace::Vertical | Trace::AboveAndLeft | Trace::AboveAndRight, Direction::Down) => {
+            ConnectionStatus::Valid
+        }
+        (_, Direction::Down) => ConnectionStatus::Blocked,
+        (Trace::Horizontal | Trace::AboveAndRight | Trace::BelowAndRight, Direction::Left) => {
+            ConnectionStatus::Valid
+        }
+        (_, Direction::Left) => ConnectionStatus::Blocked,
+    }
+}
+fn backtrack(board: &Board, head_to: Point, from: Point) -> Point {
+    let mut q = vec![];
+    q.push(head_to);
+    let mut seen = HashSet::new();
+    seen.insert(from);
+    while let Some(p) = q.pop() {
+        seen.insert(p);
+        let mut q_if_not_seen = |p: Point| {
+            if seen.contains(&p) {
+                return;
+            }
+            if !board
+                .get(p.0 as usize)
+                .is_some_and(|v: &Vec<_>| v.get(p.1 as usize).is_some())
+            {
+                return;
+            }
+            q.push(p);
+        };
+        match board[p.0 as usize][p.1 as usize] {
+            Trace::Vertical => {
+                q_if_not_seen((p.0 - 1, p.1));
+                q_if_not_seen((p.0 + 1, p.1));
+            }
+            Trace::Horizontal => {
+                q_if_not_seen((p.0, p.1 - 1));
+                q_if_not_seen((p.0, p.1 + 1));
+            }
+            Trace::AboveAndRight => {
+                q_if_not_seen((p.0 - 1, p.1));
+                q_if_not_seen((p.0, p.1 + 1));
+            }
+            Trace::AboveAndLeft => {
+                q_if_not_seen((p.0 - 1, p.1));
+                q_if_not_seen((p.0, p.1 - 1));
+            }
+            Trace::BelowAndRight => {
+                q_if_not_seen((p.0 + 1, p.1));
+                q_if_not_seen((p.0, p.1 + 1));
+            }
+            Trace::BelowAndLeft => {
+                q_if_not_seen((p.0 + 1, p.1));
+                q_if_not_seen((p.0, p.1 - 1));
+            }
+            Trace::Damaged => {
+                return p;
+            }
+            _ => {}
+        }
+    }
+    // I'm not really sure if we'll ever hit this point
+    head_to
 }
 
 #[cfg(test)]
