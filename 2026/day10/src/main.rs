@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+// use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs;
 
 fn main() {
@@ -71,6 +72,14 @@ impl Instruction {
             Instruction::Right => (0, 1),
         }
     }
+    fn all() -> [Instruction; 4] {
+        [
+            Instruction::Up,
+            Instruction::Down,
+            Instruction::Left,
+            Instruction::Right,
+        ]
+    }
 }
 fn robot_may_move_to(p: Point, in_region: &Region) -> bool {
     let Some(tile) = in_region
@@ -85,7 +94,37 @@ fn robot_may_move_to(p: Point, in_region: &Region) -> bool {
     }
 }
 fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> usize {
-    0
+    let mut q = vec![];
+    let mut seen = HashSet::new();
+    q.push((from, 0));
+    let mut potential_shelter_steps = vec![];
+    while let Some((p, steps)) = q.pop() {
+        if seen.contains(&p) {
+            continue;
+        }
+        seen.insert(p);
+        for direction in Instruction::all() {
+            let (dx, dy) = direction.dxdy();
+            let target = (p.0 + dy, p.1 + dx);
+            let Some(tile) = board
+                .get(target.0 as usize)
+                .and_then(|r| r.get(target.1 as usize))
+            else {
+                continue;
+            };
+            if robot_may_move_to(target, &board) {
+                match tile {
+                    Tile::Shelter => {
+                        potential_shelter_steps.push(steps + 1);
+                    }
+                    _ => {
+                        q.push((target, steps + 1));
+                    }
+                }
+            }
+        }
+    }
+    *potential_shelter_steps.iter().min().unwrap() as usize
 }
 
 fn part1(raw_data: &str) -> usize {
