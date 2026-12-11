@@ -54,6 +54,39 @@ fn print_region(r: &Region) {
         eprintln!("");
     })
 }
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum Instruction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+type Point = (isize, isize);
+impl Instruction {
+    fn dxdy(&self) -> Point {
+        match self {
+            Instruction::Up => (-1, 0),
+            Instruction::Down => (1, 0),
+            Instruction::Left => (0, -1),
+            Instruction::Right => (0, 1),
+        }
+    }
+}
+fn robot_may_move_to(p: Point, in_region: &Region) -> bool {
+    let Some(tile) = in_region
+        .get(p.0 as usize)
+        .and_then(|r| r.get(p.1 as usize))
+    else {
+        return false;
+    };
+    match tile {
+        Tile::Path | Tile::Shelter => true,
+        _ => false,
+    }
+}
+fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> usize {
+    0
+}
 
 fn part1(raw_data: &str) -> impl std::fmt::Display {
     // it looks to me like , for each region, we need to compute the
@@ -73,8 +106,40 @@ fn part2(raw_data: &str) -> impl std::fmt::Display {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn test_region_1() -> Region {
+        let raw_data = "###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+";
+        let regions = parse(raw_data);
+        regions[0].clone()
+    }
     #[test]
-    fn example0() {
-        assert!(false);
+    fn example_1_left() {
+        let robot_pos = (1, 1);
+        let shelter_pos = (5, 5);
+        let region = test_region_1();
+        assert_eq!(8, path_length_to_goal_from(&region, robot_pos, shelter_pos));
+    }
+    #[test]
+    fn example_2_middle() {
+        let robot_pos = (1, 7);
+        let shelter_pos = (5, 11);
+        let region = test_region_1();
+        assert_eq!(8, path_length_to_goal_from(&region, robot_pos, shelter_pos));
+    }
+    #[test]
+    fn example_3_left() {
+        let robot_pos = (1, 13);
+        let shelter_pos = (5, 17);
+        let region = test_region_1();
+        assert_eq!(
+            12,
+            path_length_to_goal_from(&region, robot_pos, shelter_pos)
+        );
     }
 }
