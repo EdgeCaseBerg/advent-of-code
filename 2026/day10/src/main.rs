@@ -152,7 +152,6 @@ fn part1(raw_data: &str) -> usize {
     // to get the minimal set of steps for each robot to take. Should be simple
     // with djkistra
     let regions = parse(raw_data);
-    print_region(&regions[0]);
     let mut total_mult = 1;
     for region in regions {
         let robot_positions = locations_of(&region, Tile::Robot);
@@ -182,23 +181,32 @@ fn part1(raw_data: &str) -> usize {
 }
 
 fn part2(raw_data: &str) -> usize {
+    // this feels like an A* type situation, but also we now
+    // need to keep track of the actual changes to the board itself
+    // which probably means we need to clone the board each time we move
+    // so that when we're walking the path we have the correct placement.
+    // that, or we need to lift the robots out of the grid into a separate
+    // list to track their positions... probably that.
     0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn test_region_1() -> Region {
-        let raw_data = "###################
+    fn test_region_1_parsed() -> Region {
+        let raw_data = test_region_1();
+        let regions = parse(raw_data);
+        regions[0].clone()
+    }
+    fn test_region_1() -> &'static str {
+        "###################
 #@#...#@....#@....#
 #.#.#.#.###.#.#####
 #...#.#.#.#.#.#...#
 #.#####.#.#.#.#.#.#
 #....S#...#S#...#S#
 ###################
-";
-        let regions = parse(raw_data);
-        regions[0].clone()
+"
     }
     fn test_region_2() -> &'static str {
         "#########################
@@ -224,7 +232,7 @@ mod tests {
     fn example_1_left() {
         let robot_pos = (1, 1);
         let shelter_pos = (5, 5);
-        let region = test_region_1();
+        let region = test_region_1_parsed();
         assert_eq!(
             Some(8),
             path_length_to_goal_from(&region, robot_pos, shelter_pos)
@@ -234,7 +242,7 @@ mod tests {
     fn example_2_middle() {
         let robot_pos = (1, 7);
         let shelter_pos = (5, 11);
-        let region = test_region_1();
+        let region = test_region_1_parsed();
         assert_eq!(
             Some(8),
             path_length_to_goal_from(&region, robot_pos, shelter_pos)
@@ -244,16 +252,24 @@ mod tests {
     fn example_3_left() {
         let robot_pos = (1, 13);
         let shelter_pos = (5, 17);
-        let region = test_region_1();
+        let region = test_region_1_parsed();
         assert_eq!(
             Some(12),
             path_length_to_goal_from(&region, robot_pos, shelter_pos)
         );
     }
+    #[test]
     fn example_middle_fewest() {
         assert_eq!(36, part1(test_region_2()));
     }
+    #[test]
     fn example_bottom_fewest() {
         assert_eq!(48, part1(test_region_3()));
+    }
+    #[test]
+    fn example_p2_walk() {
+        assert_eq!(21, part2(test_region_1()));
+        assert_eq!(16, part2(test_region_2()));
+        assert_eq!(34, part2(test_region_3()));
     }
 }
