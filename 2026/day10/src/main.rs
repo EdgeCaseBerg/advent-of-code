@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs;
 use std::hash::Hash;
@@ -288,6 +289,7 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
         steps: 0,
     };
     let mut seen = HashSet::new();
+    let mut best_score = HashMap::new();
     g.compute_score();
     q.push(Reverse(g));
     while let Some(Reverse(group)) = q.pop() {
@@ -315,7 +317,17 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
                 //         .map(|s| s.robot)
                 //         .collect::<Vec<_>>()
                 // );
-                q.push(Reverse(new_group_state));
+                match best_score.get(&new_group_state) {
+                    None => {
+                        best_score.insert(new_group_state.clone(), new_group_state.score());
+                        q.push(Reverse(new_group_state));
+                    }
+                    Some(previous_score) => {
+                        if *previous_score > new_group_state.score() {
+                            q.push(Reverse(new_group_state));
+                        }
+                    }
+                }
             }
         }
         seen.insert(group.clone());
@@ -472,9 +484,15 @@ mod tests {
         assert_eq!(48, part1(test_region_3()));
     }
     #[test]
-    fn example_p2_walk() {
+    fn example_p2_region_1_walk() {
         assert_eq!(21, part2(test_region_1()));
+    }
+    #[test]
+    fn example_p2_region_2_walk() {
         assert_eq!(16, part2(test_region_2()));
+    }
+    #[test]
+    fn example_p2_region_3_walk() {
         assert_eq!(34, part2(test_region_3()));
     }
 }
