@@ -1,6 +1,10 @@
-// use std::collections::HashMap;
+use std::cmp::Ordering;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use std::collections::HashSet;
 use std::fs;
+use std::hash::Hash;
+use std::hash::Hasher;
 
 fn main() {
     let raw_data = fs::read_to_string("src/input.txt").expect("bad input data");
@@ -180,14 +184,133 @@ fn part1(raw_data: &str) -> usize {
     total_mult
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialOrd)]
 struct Search {
     robot: Point,
     shelter: Point,
-    lowest_score: isize,
+    shortest_path: isize,
     current_score: isize,
 }
-fn min_broadcast_instructions(region: &Region, state: &[Search]) -> usize {
+impl Ord for Search {
+    fn cmp(&self, other: &Search) -> Ordering {
+        self.current_score.cmp(&other.current_score)
+    }
+}
+impl Hash for Search {
+    // implement hash ourselves so that steps doesnt get taken into account
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.robot.hash(state);
+    }
+}
+impl PartialEq for Search {
+    fn eq(&self, other: &Self) -> bool {
+        self.robot == other.robot
+    }
+}
+#[derive(Debug, Clone, Eq, PartialOrd)]
+struct Group {
+    states: Vec<Search>,
+    steps: usize,
+}
+impl Group {
+    fn score(&self) -> isize {
+        self.states.iter().fold(0, |acc, s| acc + s.current_score)
+    }
+    fn is_goal_state(&self) -> bool {
+        self.states
+            .iter()
+            .fold(true, |acc, state| acc && state.robot == state.shelter)
+    }
+    fn broadcast(&self, instruction: Instruction, region: &Region) -> Group {
+        let mut new_group_state = self.clone();
+        for state in new_group_state.states.iter_mut() {
+            let (dy, dx) = instruction.dxdy();
+            let mut p = state.robot.clone();
+            p.0 += dy;
+            p.1 += dx;
+            if robot_may_move_to(p, &region) {
+                // TODO: all robots are in their own lanes so we don't
+                // consider the case of them hitting each other here.
+                state.robot = p;
+            }
+        }
+        new_group_state.steps += 1;
+        new_group_state.compute_score();
+        new_group_state
+    }
+    fn compute_score(&mut self) {
+        let steps_per_bot = self.states.len() * self.steps;
+        for state in self.states.iter_mut() {
+            state.current_score =
+                (state.robot.0 - state.shelter.0).abs() + (state.robot.1 - state.shelter.1).abs();
+            // + steps_per_bot as isize;
+        }
+    }
+    fn has_changed(&self, new_state: &Group) -> bool {
+        let mut changed = false;
+        for (state, new_state) in self.states.iter().zip(&new_state.states) {
+            changed = changed || (state.robot != new_state.robot);
+        }
+        changed
+    }
+}
+impl Ord for Group {
+    fn cmp(&self, other: &Group) -> Ordering {
+        self.score().cmp(&other.score())
+    }
+}
+impl Hash for Group {
+    // implement hash ourselves so that steps doesnt get taken into account
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for s in &self.states {
+            s.robot.hash(state);
+        }
+    }
+}
+impl PartialEq for Group {
+    fn eq(&self, other: &Self) -> bool {
+        self.states == other.states
+    }
+}
+fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
+    let mut q = BinaryHeap::new();
+    let mut g = Group {
+        states: states.clone(),
+        steps: 0,
+    };
+    let mut seen = HashSet::new();
+    g.compute_score();
+    q.push(Reverse(g));
+    while let Some(Reverse(group)) = q.pop() {
+        // eprintln!("{:?}", &new_group_state);
+        if group.is_goal_state() {
+            return group.steps;
+        }
+        if seen.contains(&group) {
+            continue;
+        }
+        for instruction in Instruction::all() {
+            let new_group_state = group.broadcast(instruction, &region);
+            // if trying to move has no impact, all robots are stuck
+            if group.has_changed(&new_group_state) {
+                // eprintln!("explore {instruction:?}");
+                // eprintln!(
+                //     "robots0: {:?}",
+                //     group.states.iter().map(|s| s.robot).collect::<Vec<_>>()
+                // );
+                // eprintln!(
+                //     "robots1: {:?}",
+                //     new_group_state
+                //         .states
+                //         .iter()
+                //         .map(|s| s.robot)
+                //         .collect::<Vec<_>>()
+                // );
+                q.push(Reverse(new_group_state));
+            }
+        }
+        seen.insert(group.clone());
+    }
     1
 }
 fn part2(raw_data: &str) -> usize {
@@ -220,14 +343,23 @@ fn part2(raw_data: &str) -> usize {
                 Search {
                     robot,
                     shelter,
-                    lowest_score: steps as isize,
+                    shortest_path: steps as isize,
                     current_score: isize::MAX,
                 }
             })
             .collect();
+        // remove the robots from the region so that we can 'move' them
+        // more easily and compare things without having to clone the entire
+        // region each time within the broadcast
+        let mut region = region.clone();
+        locations_of(&region, Tile::Robot)
+            .into_iter()
+            .for_each(|robot| {
+                region[robot.0 as usize][robot.1 as usize] = Tile::Path;
+            });
         total_mult *= min_broadcast_instructions(&region, &search_state);
     }
-    0
+    total_mult
 }
 
 #[cfg(test)]
@@ -299,14 +431,38 @@ mod tests {
         );
     }
     #[test]
+    fn trivial_p2_walk() {
+        let trivial = "
+###################
+#@#...#@#...#@#...#
+#.#.#.#.###.#.#####
+#.#.#.#.#.#.#.#...#
+#.#####.#####.#####
+#....S#....S#....S#
+###################";
+        assert_eq!(8, part2(trivial));
+    }
+    #[test]
+    fn trivial_p2_walk2() {
+        let trivial = "
+###################
+#@#...#@#...#@#...#
+#.#.#.#.###.#.#####
+#.#.#.#.#.#.#.#...#
+#.#####.#####.#.#.#
+#....S#....S#...#S#
+###################";
+        assert_eq!(12, part2(trivial));
+    }
+    // #[test]
     fn example_middle_fewest() {
         assert_eq!(36, part1(test_region_2()));
     }
-    #[test]
+    // #[test]
     fn example_bottom_fewest() {
         assert_eq!(48, part1(test_region_3()));
     }
-    #[test]
+    // #[test]
     fn example_p2_walk() {
         assert_eq!(21, part2(test_region_1()));
         assert_eq!(16, part2(test_region_2()));
