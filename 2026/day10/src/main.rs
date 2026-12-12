@@ -239,12 +239,21 @@ impl Group {
         new_group_state
     }
     fn compute_score(&mut self) {
-        let steps_per_bot = self.states.len() * self.steps;
-        for state in self.states.iter_mut() {
-            state.current_score =
-                (state.robot.0 - state.shelter.0).abs() + (state.robot.1 - state.shelter.1).abs();
-            // + steps_per_bot as isize;
+        fn d(p: Point, q: Point) -> isize {
+            p.0 - q.0 + p.1 - q.1
+        };
+        for i in 0..self.states.len() {
+            self.states[i].current_score = 0;
+            for j in 0..self.states.len() {
+                self.states[i].current_score = d(self.states[j].robot, self.states[j].shelter)
+                    .max(self.states[i].current_score);
+            }
+            // self.states[i].current_score += self.steps as isize / self.states.len() as isize;
         }
+
+        // state.current_score = (state.robot.0 - state.shelter.0).abs()
+        //     + (state.robot.1 - state.shelter.1).abs()
+        //     + steps_per_bot as isize;
     }
     fn has_changed(&self, new_state: &Group) -> bool {
         let mut changed = false;
@@ -454,15 +463,15 @@ mod tests {
 ###################";
         assert_eq!(12, part2(trivial));
     }
-    // #[test]
+    #[test]
     fn example_middle_fewest() {
         assert_eq!(36, part1(test_region_2()));
     }
-    // #[test]
+    #[test]
     fn example_bottom_fewest() {
         assert_eq!(48, part1(test_region_3()));
     }
-    // #[test]
+    #[test]
     fn example_p2_walk() {
         assert_eq!(21, part2(test_region_1()));
         assert_eq!(16, part2(test_region_2()));
