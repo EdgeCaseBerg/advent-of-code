@@ -180,13 +180,53 @@ fn part1(raw_data: &str) -> usize {
     total_mult
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Search {
+    robot: Point,
+    shelter: Point,
+    lowest_score: isize,
+    current_score: isize,
+}
+fn min_broadcast_instructions(region: &Region, state: &[Search]) -> usize {
+    1
+}
 fn part2(raw_data: &str) -> usize {
     // this feels like an A* type situation, but also we now
     // need to keep track of the actual changes to the board itself
     // which probably means we need to clone the board each time we move
     // so that when we're walking the path we have the correct placement.
     // that, or we need to lift the robots out of the grid into a separate
-    // list to track their positions... probably that.
+    // list to track their positions... probably that. Anyway, inspecting
+    // the input shows that there's walls between each robot and the others
+    // so each one should line up with only exactly one shelter and they don't
+    // share as far as I can tell.
+    let regions = parse(raw_data);
+    let mut total_mult = 1;
+    for region in regions {
+        let robot_positions = locations_of(&region, Tile::Robot);
+        let search_state: Vec<_> = robot_positions
+            .into_iter()
+            .map(|robot| {
+                // As far as I can tell each robot has a wall of crystal between
+                // each, so we should be okay to filter_map and min_by_key.
+                let (steps, shelter) = locations_of(&region, Tile::Shelter)
+                    .into_iter()
+                    .filter_map(|shelter| {
+                        path_length_to_goal_from(&region, robot, shelter)
+                            .map(|steps| (steps, shelter))
+                    })
+                    .min_by_key(|t| t.0)
+                    .expect("no shelter found for robot");
+                Search {
+                    robot,
+                    shelter,
+                    lowest_score: steps as isize,
+                    current_score: isize::MAX,
+                }
+            })
+            .collect();
+        total_mult *= min_broadcast_instructions(&region, &search_state);
+    }
     0
 }
 
