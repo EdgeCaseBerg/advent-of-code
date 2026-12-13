@@ -92,7 +92,7 @@ impl Instruction {
         use Instruction::*;
         match &self {
             AddValue(add) => acc - add,
-            SubValue(sub) => acc + sub,
+            SubValue(sub) => sub - acc,
             AddIfValue(value, if_value, Cmp::Lt) => {
                 if conditional {
                     acc - value
@@ -109,14 +109,14 @@ impl Instruction {
             }
             SubIfValue(value, if_value, Cmp::Lt) => {
                 if conditional {
-                    value + acc
+                    value - acc
                 } else {
                     acc
                 }
             }
             SubIfValue(value, if_value, Cmp::Gt) => {
                 if conditional {
-                    value + acc
+                    value - acc
                 } else {
                     acc
                 }
@@ -227,7 +227,8 @@ fn invert_instruction_for_range(
             vec![(instruction.inverted(s, true), instruction.inverted(e, true))]
         }
         SubValue(sub) => {
-            vec![(instruction.inverted(s, true), instruction.inverted(e, true))]
+            // subtraction reverses the interval ordering so e comes first:
+            vec![(instruction.inverted(e, true), instruction.inverted(s, true))]
         }
         // However when there is a conditional, the path splits on the cases
         // where it applies and where it does not for the previous input. So
@@ -247,27 +248,29 @@ fn invert_instruction_for_range(
             ]
         }
         AddIfValue(add, if_value, Cmp::Gt) => {
+            let prev_s = instruction.inverted(s, true).max(*if_value - 1);
+            let prev_e = instruction.inverted(e, true);
             vec![
-                // where condition is true:
+                // where condition is true we must be greater
+                // than if_value
+                (prev_s.max(*if_value + 1), prev_e),
+                // where condition is false, the largest we can be
+                // is if_value since acc <= if_value
                 (s, e.min(*if_value)),
-                // where condition is false:
-                ((s - add).max(*if_value + 1), (e - add)),
             ]
         }
         SubIfValue(sub, if_value, Cmp::Lt) => {
-            vec![
-                (s.max(*if_value), e),
-                (sub - e, (sub - s).min(*if_value - 1)),
-            ]
+            let prev_s = instruction.inverted(s, true).min(*if_value - 1);
+            let prev_e = instruction.inverted(e, true);
+            vec![(s.max(*if_value), e), (prev_e, prev_s)]
         }
         SubIfValue(sub, if_value, Cmp::Gt) => {
-            vec![
-                (s, e.min(*if_value)),
-                ((sub - e).max(*if_value + 1), (sub - s)),
-            ]
+            let prev_s = instruction.inverted(s, true);
+            let prev_e = instruction.inverted(e, true).max(*if_value + 1);
+            vec![(s, e.min(*if_value)), (prev_e, prev_s)]
         }
     };
-    eprintln!("instruction: {:?}, ranges: {:?}", instruction, &r);
+    // eprintln!("instruction: {:?}, ranges: {:?}", instruction, &r);
     r
 }
 
@@ -320,7 +323,7 @@ acc = acc + -359
         let i = Instruction::SubValue(1);
         let r = range_from(vec![(2026, 2026)], &i);
         assert_eq!(r.len(), 1, "{:?}", r);
-        assert_eq!((2027, 2027), r[0], "{:?}", r);
+        assert_eq!((-2025, -2025), r[0], "{:?}", r);
     }
     #[test]
     fn debugging_invert_instruction_for_range() {
@@ -339,5 +342,157 @@ acc = acc + -359
         eprintln!("{i:?} {r:?}");
         assert_eq!((2026 - 4, 4), r[0], "{:?}", r);
         assert_eq!((2026, 2026), r[1], "{:?}", r);
+    }
+    #[test]
+    fn invert_sub_value_reverses_range_endpoints() {
+        let instruction = Instruction::SubValue(10);
+        let ranges = invert_instruction_for_range((3, 6), &instruction);
+        assert_eq!(vec![(4, 7)], ranges);
+    }
+    #[test]
+    fn invert_add_value() {
+        let instruction = Instruction::AddValue(4);
+        let ranges = invert_instruction_for_range((10, 15), &instruction);
+        assert_eq!(vec![(6, 11)], ranges);
+    }
+
+    #[test]
+    fn invert_add_value_single_value() {
+        let instruction = Instruction::AddValue(4);
+        let ranges = invert_instruction_for_range((10, 10), &instruction);
+        assert_eq!(vec![(6, 6)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_lt() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Lt);
+        let ranges = invert_instruction_for_range((3, 6), &instruction);
+        assert_eq!(vec![(-1, 2), (5, 6)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_lt_entirely_above_condition() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Lt);
+        let ranges = invert_instruction_for_range((20, 30), &instruction);
+        assert_eq!(vec![(16, 4), (20, 30)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_lt_entirely_below_condition() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Lt);
+        let ranges = invert_instruction_for_range((0, 2), &instruction);
+        assert_eq!(vec![(-4, -2), (5, 2)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_gt() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Gt);
+        let ranges = invert_instruction_for_range((3, 6), &instruction);
+        assert_eq!(vec![(6, 2), (3, 5)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_gt_entirely_above_condition() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Gt);
+        let ranges = invert_instruction_for_range((20, 30), &instruction);
+        assert_eq!(vec![(16, 26), (20, 5)], ranges);
+    }
+
+    #[test]
+    fn invert_add_if_gt_entirely_below_condition() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Gt);
+        let ranges = invert_instruction_for_range((0, 2), &instruction);
+        assert_eq!(vec![(6, -2), (0, 2)], ranges);
+    }
+
+    #[test]
+    fn invert_sub_if_lt() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Lt);
+        let r = invert_instruction_for_range((3, 6), &i);
+        assert_eq!(vec![(5, 6), (4, 4)], r);
+    }
+    #[test]
+    fn invert_sub_if_lt_above_condition() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Lt);
+        let r = invert_instruction_for_range((20, 30), &i);
+        assert_eq!(vec![(20, 30), (-20, -10)], r);
+    }
+
+    #[test]
+    fn invert_sub_if_lt_below_condition() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Lt);
+        let r = invert_instruction_for_range((0, 2), &i);
+        assert_eq!(vec![(5, 2), (8, 4)], r);
+    }
+
+    #[test]
+    fn invert_sub_if_gt() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Gt);
+        let r = invert_instruction_for_range((3, 6), &i);
+        assert_eq!(vec![(3, 5), (6, 7)], r);
+    }
+
+    #[test]
+    fn invert_sub_if_gt_below_condition() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Gt);
+        let r = invert_instruction_for_range((0, 2), &i);
+        assert_eq!(vec![(0, 2), (8, 10)], r);
+    }
+
+    #[test]
+    fn invert_sub_if_gt_above_condition() {
+        let i = Instruction::SubIfValue(10, 5, Cmp::Gt);
+        let r = invert_instruction_for_range((20, 30), &i);
+        assert_eq!(vec![(20, 5), (6, -10)], r);
+    }
+
+    // BRUTE TESTS OF FUN AND JOY
+    #[test]
+    fn add_if_lt_inverse_matches_forward_operation() {
+        let instruction = Instruction::AddIfValue(4, 5, Cmp::Lt);
+        for desired_start in -10..=10 {
+            for desired_end in desired_start..=10 {
+                let desired = (desired_start, desired_end);
+                let ranges = invert_instruction_for_range(desired, &instruction);
+                for input in -20..=20 {
+                    let output = instruction.apply(input);
+                    let expected = (desired.0..=desired.1).contains(&output);
+                    let actual = ranges
+                        .iter()
+                        .any(|&(start, end)| start <= end && (start..=end).contains(&input));
+                    assert_eq!(
+                        expected, actual,
+                        "desired={desired:?}, input={input}, output={output}, ranges={ranges:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sub_if_inverse_matches_forward_operation() {
+        let instructions = [
+            Instruction::SubIfValue(10, 5, Cmp::Lt),
+            Instruction::SubIfValue(10, 5, Cmp::Gt),
+        ];
+        for instruction in &instructions {
+            for desired_start in -10..=10 {
+                for desired_end in desired_start..=10 {
+                    let desired = (desired_start, desired_end);
+                    let ranges = invert_instruction_for_range(desired, instruction);
+                    for input in -20..=20 {
+                        let output = instruction.apply(input);
+                        let expected = (desired.0..=desired.1).contains(&output);
+                        let actual = ranges
+                            .iter()
+                            .any(|&(start, end)| start <= end && (start..=end).contains(&input));
+                        assert_eq!(
+                            expected, actual,
+                            "instruction={instruction:?},  desired={desired:?},  input={input},  output={output},  ranges={ranges:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
