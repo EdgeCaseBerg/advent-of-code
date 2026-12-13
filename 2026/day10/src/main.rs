@@ -70,7 +70,7 @@ enum Instruction {
 }
 type Point = (isize, isize);
 impl Instruction {
-    fn dxdy(&self) -> Point {
+    fn dydx(&self) -> Point {
         match self {
             Instruction::Up => (-1, 0),
             Instruction::Down => (1, 0),
@@ -110,7 +110,7 @@ fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> Option<us
         }
         seen.insert(p);
         for direction in Instruction::all() {
-            let (dx, dy) = direction.dxdy();
+            let (dy, dx) = direction.dydx();
             let target = (p.0 + dy, p.1 + dx);
             let Some(tile) = board
                 .get(target.0 as usize)
@@ -228,7 +228,7 @@ impl Group {
     ) -> Group {
         let mut new_group_state = self.clone();
         for state in new_group_state.states.iter_mut() {
-            let (dy, dx) = instruction.dxdy();
+            let (dy, dx) = instruction.dydx();
             let mut p = state.robot.clone();
             p.0 += dy;
             p.1 += dx;
