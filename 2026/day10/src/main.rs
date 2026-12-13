@@ -310,11 +310,11 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
         .map(|(s, shortest_paths)| (s.shelter.clone(), shortest_paths))
         .collect();
     let states = tmp_states;
-    eprintln!(
-        "beginning search of region with size: {},{}",
-        region.len(),
-        region[0].len()
-    );
+    // eprintln!(
+    //     "beginning search of region with size: {},{}",
+    //     region.len(),
+    //     region[0].len()
+    // );
     let mut q = BinaryHeap::new();
     let mut g = Group {
         states: states.clone(),
@@ -325,20 +325,20 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
     g.compute_score(&region, &shortest_paths);
     best_score.insert(g.clone(), 0);
     q.push(Reverse(g));
-    let mut explored = 0usize;
+    // let mut explored = 0usize;
     while let Some(Reverse(group)) = q.pop() {
-        explored += 1;
+        // explored += 1;
 
-        if explored % 100_000 == 0 {
-            eprintln!(
-                "explored: {explored}, queue: {}, steps: {}, score: {}",
-                q.len(),
-                group.steps,
-                group.score
-            );
-        }
+        // if explored % 100_000 == 0 {
+        //     eprintln!(
+        //         "explored: {explored}, queue: {}, steps: {}, score: {}",
+        //         q.len(),
+        //         group.steps,
+        //         group.score
+        //     );
+        // }
         if group.is_goal_state() {
-            eprintln!("Found solution for region in {:?} steps", &group.steps);
+            // eprintln!("Found solution for region in {:?} steps", &group.steps);
             return group.steps;
         }
         if best_score
@@ -398,7 +398,7 @@ fn distances_from_shelter(shelter: Point, region: &Region) -> Vec<Vec<usize>> {
         }
         d.push(row);
     }
-    eprintln!("path precomputation complete");
+    // eprintln!("path precomputation complete");
     d
 }
 fn part2(raw_data: &str) -> usize {
