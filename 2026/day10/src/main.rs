@@ -242,7 +242,7 @@ impl Group {
     }
     fn compute_score(&mut self, region: &Region) {
         fn d(p: Point, q: Point) -> isize {
-            p.0 - q.0 + p.1 - q.1
+            (p.0 - q.0).abs() + (p.1 - q.1).abs()
         }
         fn path(p: Point, q: Point, r: &Region) -> isize {
             path_length_to_goal_from(&r, p, q).expect("?") as isize // unwrap_or(usize::MAX) as isize
