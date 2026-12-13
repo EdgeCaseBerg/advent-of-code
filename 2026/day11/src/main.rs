@@ -88,6 +88,41 @@ impl Instruction {
             }
         }
     }
+    fn inverted(&self, acc: AccValue, conditional: bool) -> AccValue {
+        use Instruction::*;
+        match &self {
+            AddValue(add) => acc - add,
+            SubValue(sub) => acc + sub,
+            AddIfValue(value, if_value, Cmp::Lt) => {
+                if conditional {
+                    acc - value
+                } else {
+                    acc
+                }
+            }
+            AddIfValue(value, if_value, Cmp::Gt) => {
+                if conditional {
+                    acc - value
+                } else {
+                    acc
+                }
+            }
+            SubIfValue(value, if_value, Cmp::Lt) => {
+                if conditional {
+                    value + acc
+                } else {
+                    acc
+                }
+            }
+            SubIfValue(value, if_value, Cmp::Gt) => {
+                if conditional {
+                    value + acc
+                } else {
+                    acc
+                }
+            }
+        }
+    }
 }
 fn parse(input: &str) -> Vec<Instruction> {
     input
@@ -187,15 +222,28 @@ fn invert_instruction_for_range(
     let (s, e) = interval;
     use Instruction::*;
     let r = match &instruction {
+        // These are both simple, and the true doesn't influence anything:
         AddValue(add) => {
-            vec![(s - add, e - add)]
+            vec![(instruction.inverted(s, true), instruction.inverted(e, true))]
         }
+        SubValue(sub) => {
+            vec![(instruction.inverted(s, true), instruction.inverted(e, true))]
+        }
+        // However when there is a conditional, the path splits on the cases
+        // where it applies and where it does not for the previous input. So
+        // we need to compute both. But we SHOULD also be able to narrow the
+        // range somewhat because if the acc must be is < or > than the conditional
+        // value, this allows for a new boundary to be defined and potentially
+        // cut off "infinity" from the edges (maybe).
         AddIfValue(add, if_value, Cmp::Lt) => {
+            let prev_s = instruction.inverted(s, true);
+            let prev_e = instruction.inverted(e, true).min(*if_value - 1);
             vec![
-                // where condition is true:
+                (prev_s, prev_e),
+                // where condition is false the accumulator does not
+                // change but it implies that the beginning of the range
+                // had to at least be if_value big to dodge it
                 (s.max(*if_value), e),
-                // where condition is false:
-                (s - add, (e - add).min(*if_value - 1)),
             ]
         }
         AddIfValue(add, if_value, Cmp::Gt) => {
@@ -205,9 +253,6 @@ fn invert_instruction_for_range(
                 // where condition is false:
                 ((s - add).max(*if_value + 1), (e - add)),
             ]
-        }
-        SubValue(sub) => {
-            vec![(sub - s, sub - e)]
         }
         SubIfValue(sub, if_value, Cmp::Lt) => {
             vec![
@@ -262,5 +307,37 @@ acc = 4769 - acc if acc < 2385
 acc = acc + -359
 ";
         assert_eq!(40, part2(&input));
+    }
+    #[test]
+    fn debugging_from_range_simple() {
+        let i = Instruction::AddValue(1);
+        let r = range_from(vec![(2026, 2026)], &i);
+        assert_eq!(r.len(), 1, "{:?}", r);
+        assert_eq!((2025, 2025), r[0], "{:?}", r);
+    }
+    #[test]
+    fn debugging_from_range_simple2() {
+        let i = Instruction::SubValue(1);
+        let r = range_from(vec![(2026, 2026)], &i);
+        assert_eq!(r.len(), 1, "{:?}", r);
+        assert_eq!((2027, 2027), r[0], "{:?}", r);
+    }
+    #[test]
+    fn debugging_invert_instruction_for_range() {
+        let i = Instruction::AddIfValue(4, 5, Cmp::Lt);
+        // We are arriving at 3,6 by applying this operation
+        // working backwards then,
+        let r = invert_instruction_for_range((3, 6), &i);
+        // when the Lt is true is [0]:
+        assert_eq!((-1, 2), r[0], "{:?}", r);
+        assert_eq!((5, 6), r[1], "{:?}", r);
+        // what if we're given a range that can't possibly be
+        // satisfied though? Because it's already too big?
+        // we'd have an invalid range because the end must be
+        // less than if_value
+        let r = invert_instruction_for_range((2026, 2026), &i);
+        eprintln!("{i:?} {r:?}");
+        assert_eq!((2026 - 4, 4), r[0], "{:?}", r);
+        assert_eq!((2026, 2026), r[1], "{:?}", r);
     }
 }
