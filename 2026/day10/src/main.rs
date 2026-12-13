@@ -190,7 +190,6 @@ fn part1(raw_data: &str) -> usize {
 struct Search {
     robot: Point,
     shelter: Point,
-    shortest_paths: Vec<Vec<usize>>,
     current_score: isize,
 }
 impl Ord for Search {
@@ -226,7 +225,12 @@ impl Group {
             .iter()
             .fold(true, |acc, state| acc && state.robot == state.shelter)
     }
-    fn broadcast(&self, instruction: Instruction, region: &Region) -> Group {
+    fn broadcast(
+        &self,
+        instruction: Instruction,
+        region: &Region,
+        shortest_paths: &HashMap<Point, Vec<Vec<usize>>>,
+    ) -> Group {
         let mut new_group_state = self.clone();
         for state in new_group_state.states.iter_mut() {
             let (dy, dx) = instruction.dxdy();
@@ -240,10 +244,10 @@ impl Group {
             }
         }
         new_group_state.steps += 1;
-        new_group_state.compute_score(&region);
+        new_group_state.compute_score(&region, &shortest_paths);
         new_group_state
     }
-    fn compute_score(&mut self, region: &Region) {
+    fn compute_score(&mut self, region: &Region, shortest_paths: &HashMap<Point, Vec<Vec<usize>>>) {
         // fn d(p: Point, q: Point, _r: &Region) -> isize {
         //     (p.0 - q.0).abs() + (p.1 - q.1).abs()
         // }
@@ -262,8 +266,9 @@ impl Group {
             //     });
             //     eprintln!("");
             // });
-            state.current_score = *state
-                .shortest_paths
+            state.current_score = *shortest_paths
+                .get(&state.shelter)
+                .expect("no shortest_paths for this shelter")
                 .get(state.robot.0 as usize)
                 .and_then(|v| v.get(state.robot.1 as usize))
                 .unwrap() as isize;
@@ -298,7 +303,13 @@ impl PartialEq for Group {
         self.states == other.states
     }
 }
-fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
+fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usize>>)>) -> usize {
+    let tmp_states: Vec<_> = states.iter().map(|t| t.0.clone()).collect();
+    let shortest_paths: HashMap<_, _> = states
+        .into_iter()
+        .map(|(s, shortest_paths)| (s.shelter.clone(), shortest_paths))
+        .collect();
+    let states = tmp_states;
     eprintln!(
         "beginning search of region with size: {},{}",
         region.len(),
@@ -311,7 +322,7 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
     };
     let mut seen = HashSet::new();
     let mut best_score = HashMap::new();
-    g.compute_score(&region);
+    g.compute_score(&region, &shortest_paths);
     q.push(Reverse(g));
     while let Some(Reverse(group)) = q.pop() {
         // eprintln!("{:?}", &new_group_state);
@@ -325,7 +336,7 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
             continue;
         }
         for instruction in Instruction::all() {
-            let new_group_state = group.broadcast(instruction, &region);
+            let new_group_state = group.broadcast(instruction, &region, &shortest_paths);
             if group.has_changed(&new_group_state) {
                 // eprintln!("explore {instruction:?}");
                 // eprintln!(
@@ -422,12 +433,14 @@ fn part2(raw_data: &str) -> usize {
                 //     eprintln!("");
                 // });
                 // eprintln!("wtf?");
-                Search {
-                    robot,
-                    shelter,
-                    shortest_paths: path_cache,
-                    current_score: isize::MAX,
-                }
+                (
+                    Search {
+                        robot,
+                        shelter,
+                        current_score: isize::MAX,
+                    },
+                    path_cache,
+                )
             })
             .collect();
         // remove the robots from the region so that we can 'move' them
@@ -439,7 +452,7 @@ fn part2(raw_data: &str) -> usize {
             .for_each(|robot| {
                 region[robot.0 as usize][robot.1 as usize] = Tile::Path;
             });
-        total_mult *= min_broadcast_instructions(&region, &search_state);
+        total_mult *= min_broadcast_instructions(&region, search_state);
     }
     total_mult
 }
