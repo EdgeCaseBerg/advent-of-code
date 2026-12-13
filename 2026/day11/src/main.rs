@@ -7,9 +7,7 @@ fn main() {
 }
 fn part1(input: &str) -> AccValue {
     let instructions = parse(input);
-    instructions
-        .into_iter()
-        .fold(2026, |acc, instruction| instruction.apply(acc))
+    run_program(2026, &instructions)
 }
 fn part2(input: &str) -> usize {
     0
@@ -89,6 +87,11 @@ fn parse(input: &str) -> Vec<Instruction> {
             }
         })
         .collect()
+}
+fn run_program(initial: AccValue, instructions: &[Instruction]) -> AccValue {
+    instructions
+        .into_iter()
+        .fold(initial, |acc, instruction| instruction.apply(acc))
 }
 
 #[cfg(test)]
