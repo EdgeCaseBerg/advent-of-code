@@ -9,7 +9,7 @@ fn part1(input: &str) -> AccValue {
     let instructions = parse(input);
     run_program(2026, &instructions)
 }
-fn part2(input: &str) -> usize {
+fn part2(input: &str) -> AccValue {
     let instructions = parse(input);
     let item_number = 2026;
     // I think I see how to do this, but it's too late in the eve... early in the morning...
@@ -32,8 +32,13 @@ fn part2(input: &str) -> usize {
     // programmatically is perhaps a little tricky... this almost feels like solving
     // the quadratic equation for roots except we dont know how many roots we need
     // to solve for, or rather that is the answer to the puzzle but still...
-    0
+    let ranges = find_inputs_ranges_for_program(item_number, &instructions);
+    ranges
+        .into_iter()
+        .map(|(start, finish)| finish - start + 1)
+        .sum()
 }
+
 type AccValue = i128;
 #[derive(Debug)]
 enum Cmp {
@@ -114,6 +119,111 @@ fn run_program(initial: AccValue, instructions: &[Instruction]) -> AccValue {
     instructions
         .into_iter()
         .fold(initial, |acc, instruction| instruction.apply(acc))
+}
+
+fn find_inputs_ranges_for_program(
+    desired_end: AccValue,
+    instructions: &[Instruction],
+) -> Vec<(AccValue, AccValue)> {
+    instructions
+        .iter()
+        .rev()
+        .fold(vec![(desired_end, desired_end)], range_from)
+        .into_iter()
+        .collect()
+}
+// For each given instruction, we can compute the neccesary ranges to get there
+// and then return all of those ranges back for how this can lead to the desired output
+fn range_from(
+    interval: Vec<(AccValue, AccValue)>,
+    instruction: &Instruction,
+) -> Vec<(AccValue, AccValue)> {
+    let mut ranges: Vec<_> = interval
+        .into_iter()
+        .flat_map(|i| invert_instruction_for_range(i, instruction))
+        .filter(|&(a, b)| a <= b) // remove any invalid ranges!
+        .collect();
+    // We now have a bunch of ranges which may or may not contain
+    // each other, so cut down the total things we care about by
+    // combining them as possible
+    ranges.sort();
+    let mut ranges = ranges.iter();
+    let first = ranges.next().expect("no ranges?");
+    let mut combined = vec![];
+    combined.push(*first);
+    while let Some(next_range) = ranges.next() {
+        let current_largest = combined.pop().expect("not possible combined is empty");
+        match combine_range(current_largest, *next_range)[..] {
+            [merged] => {
+                combined.push(merged);
+            }
+            [old, winner] => {
+                combined.push(old);
+                combined.push(winner)
+            }
+            [] | [..] => panic!("this cant happen"),
+        }
+    }
+    combined
+}
+
+fn combine_range(
+    interval1: (AccValue, AccValue),
+    interval2: (AccValue, AccValue),
+) -> Vec<(AccValue, AccValue)> {
+    if interval2.0 <= interval1.1.saturating_add(1) {
+        vec![(interval1.0, interval1.1.max(interval2.1))]
+    } else {
+        vec![interval1, interval2]
+    }
+}
+// 2 things can happen for an instruction:
+// 1. The range does't change so the interval stays the same
+// 2. We hit a conditional and the range splits on whether or not we took it or not.
+fn invert_instruction_for_range(
+    interval: (AccValue, AccValue),
+    instruction: &Instruction,
+) -> Vec<(AccValue, AccValue)> {
+    let (s, e) = interval;
+    use Instruction::*;
+    let r = match &instruction {
+        AddValue(add) => {
+            vec![(s - add, e - add)]
+        }
+        AddIfValue(add, if_value, Cmp::Lt) => {
+            vec![
+                // where condition is true:
+                (s.max(*if_value), e),
+                // where condition is false:
+                (s - add, (e - add).min(*if_value - 1)),
+            ]
+        }
+        AddIfValue(add, if_value, Cmp::Gt) => {
+            vec![
+                // where condition is true:
+                (s, e.min(*if_value)),
+                // where condition is false:
+                ((s - add).max(*if_value + 1), (e - add)),
+            ]
+        }
+        SubValue(sub) => {
+            vec![(sub - s, sub - e)]
+        }
+        SubIfValue(sub, if_value, Cmp::Lt) => {
+            vec![
+                (s.max(*if_value), e),
+                (sub - e, (sub - s).min(*if_value - 1)),
+            ]
+        }
+        SubIfValue(sub, if_value, Cmp::Gt) => {
+            vec![
+                (s, e.min(*if_value)),
+                ((sub - e).max(*if_value + 1), (sub - s)),
+            ]
+        }
+    };
+    eprintln!("instruction: {:?}, ranges: {:?}", instruction, &r);
+    r
 }
 
 #[cfg(test)]
