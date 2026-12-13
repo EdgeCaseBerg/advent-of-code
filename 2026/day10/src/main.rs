@@ -194,7 +194,7 @@ struct Search {
 }
 impl Ord for Search {
     fn cmp(&self, other: &Search) -> Ordering {
-        self.current_score.cmp(&other.current_score)
+        self.robot.cmp(&other.robot)
     }
 }
 impl Hash for Search {
@@ -208,7 +208,7 @@ impl PartialEq for Search {
         self.robot == other.robot
     }
 }
-#[derive(Debug, Clone, Eq, PartialOrd)]
+#[derive(Debug, Clone, Eq)]
 struct Group {
     states: Vec<Search>,
     steps: usize,
@@ -268,10 +268,26 @@ impl Group {
 }
 impl Ord for Group {
     fn cmp(&self, other: &Group) -> Ordering {
+        // self.score
+        //     .cmp(&other.score)
+        //     .then_with(|| self.steps.cmp(&other.steps))
+        //     .then_with(|| self.states.cmp(&other.states))
+        // too high: 8722479491
+        // prefer higher steps over lower steps for tiebreaking
         self.score
             .cmp(&other.score)
-            .then_with(|| self.steps.cmp(&other.steps))
-        // too high: 8722479491
+            .then_with(|| other.steps.cmp(&self.steps))
+            .then_with(|| other.states.cmp(&self.states))
+    }
+}
+impl PartialOrd for Group {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(
+            self.score
+                .cmp(&other.score)
+                .then_with(|| other.steps.cmp(&self.steps))
+                .then_with(|| other.states.cmp(&self.states)),
+        )
     }
 }
 impl Hash for Group {
