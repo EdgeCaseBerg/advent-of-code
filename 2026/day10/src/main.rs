@@ -320,7 +320,6 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
         states: states.clone(),
         steps: 0,
     };
-    let mut seen = HashSet::new();
     let mut best_score = HashMap::new();
     g.compute_score(&region, &shortest_paths);
     q.push(Reverse(g));
@@ -365,7 +364,6 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
                 }
             }
         }
-        seen.insert(group.clone());
     }
     1
 }
@@ -384,6 +382,16 @@ fn distances_from_shelter(shelter: Point, region: &Region) -> Vec<Vec<usize>> {
                 }
             } else if let Tile::Shelter = region[r][c] {
                 row.push(0);
+            } else if let Tile::Robot = region[r][c] {
+                let mut tmp = region.clone();
+                tmp[r][c] = Tile::Path;
+                if let Some(distance) =
+                    path_length_to_goal_from(&tmp, shelter, (r as isize, c as isize))
+                {
+                    row.push(distance);
+                } else {
+                    row.push(usize::MAX);
+                }
             } else {
                 row.push(usize::MAX);
             }
