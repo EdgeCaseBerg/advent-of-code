@@ -3,6 +3,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::fs;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -99,11 +100,11 @@ fn robot_may_move_to(p: Point, in_region: &Region) -> bool {
     }
 }
 fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> Option<usize> {
-    let mut q = vec![];
+    let mut q = VecDeque::new();
     let mut seen = HashSet::new();
-    q.push((from, 0));
+    q.push_back((from, 0));
     let mut potential_shelter_steps = vec![];
-    while let Some((p, steps)) = q.pop() {
+    while let Some((p, steps)) = q.pop_front() {
         if seen.contains(&p) {
             continue;
         }
@@ -122,7 +123,7 @@ fn path_length_to_goal_from(board: &Region, from: Point, to: Point) -> Option<us
                     potential_shelter_steps.push(steps + 1);
                     seen.insert(target);
                 } else {
-                    q.push((target, steps + 1));
+                    q.push_back((target, steps + 1));
                 }
             }
         }
