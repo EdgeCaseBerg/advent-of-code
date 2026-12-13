@@ -236,25 +236,32 @@ impl Group {
             }
         }
         new_group_state.steps += 1;
-        new_group_state.compute_score();
+        new_group_state.compute_score(&region);
         new_group_state
     }
-    fn compute_score(&mut self) {
+    fn compute_score(&mut self, region: &Region) {
         fn d(p: Point, q: Point) -> isize {
             p.0 - q.0 + p.1 - q.1
-        };
-        for i in 0..self.states.len() {
-            self.states[i].current_score = 0;
-            for j in 0..self.states.len() {
-                self.states[i].current_score = d(self.states[j].robot, self.states[j].shelter)
-                    .max(self.states[i].current_score);
-            }
-            // self.states[i].current_score += self.steps as isize / self.states.len() as isize;
         }
+        fn path(p: Point, q: Point, r: &Region) -> isize {
+            path_length_to_goal_from(&r, p, q).expect("?") as isize // unwrap_or(usize::MAX) as isize
+        }
+        // for i in 0..self.states.len() {
+        //     self.states[i].current_score = 0;
+        //     for j in 0..self.states.len() {
+        //         self.states[i].current_score +=
+        //             d(self.states[j].robot, self.states[j].shelter)
+        //                 .max(self.states[i].current_score);
+        //     }
+        //     // self.states[i].current_score += self.steps as isize / self.states.len() as isize;
+        //     self.states[i].current_score += self.steps as isize;
+        // }
 
-        // state.current_score = (state.robot.0 - state.shelter.0).abs()
-        //     + (state.robot.1 - state.shelter.1).abs()
-        //     + steps_per_bot as isize;
+        for state in self.states.iter_mut() {
+            state.current_score = d(state.robot, state.shelter)
+                // + path(state.robot, state.shelter, &region)
+                + self.steps as isize;
+        }
     }
     fn has_changed(&self, new_state: &Group) -> bool {
         let mut changed = false;
@@ -290,7 +297,7 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
     };
     let mut seen = HashSet::new();
     let mut best_score = HashMap::new();
-    g.compute_score();
+    g.compute_score(&region);
     q.push(Reverse(g));
     while let Some(Reverse(group)) = q.pop() {
         // eprintln!("{:?}", &new_group_state);
