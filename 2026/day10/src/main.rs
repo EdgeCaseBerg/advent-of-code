@@ -212,14 +212,9 @@ impl PartialEq for Search {
 struct Group {
     states: Vec<Search>,
     steps: usize,
+    score: isize,
 }
 impl Group {
-    fn score(&self) -> isize {
-        self.states
-            .iter()
-            .fold(0, |acc, s| acc.max(s.current_score))
-            + self.steps as isize
-    }
     fn is_goal_state(&self) -> bool {
         self.states
             .iter()
@@ -248,34 +243,20 @@ impl Group {
         new_group_state
     }
     fn compute_score(&mut self, region: &Region, shortest_paths: &HashMap<Point, Vec<Vec<usize>>>) {
-        // fn d(p: Point, q: Point, _r: &Region) -> isize {
-        //     (p.0 - q.0).abs() + (p.1 - q.1).abs()
-        // }
-        // fn path(p: Point, q: Point, r: &Region) -> isize {
-        //     path_length_to_goal_from(&r, p, q).expect("?") as isize // unwrap_or(usize::MAX) as isize
-        // }
         for state in self.states.iter_mut() {
-            // eprintln!("robot at {:?}", state.robot);
-            // state.shortest_paths.iter().for_each(|r| {
-            //     r.iter().for_each(|c| {
-            //         if *c == usize::MAX {
-            //             eprint!(" x ");
-            //         } else {
-            //             eprint!(" {:?} ", c);
-            //         }
-            //     });
-            //     eprintln!("");
-            // });
             state.current_score = *shortest_paths
                 .get(&state.shelter)
                 .expect("no shortest_paths for this shelter")
                 .get(state.robot.0 as usize)
                 .and_then(|v| v.get(state.robot.1 as usize))
                 .unwrap() as isize;
-            // state.current_score = d(state.robot, state.shelter, &region) as isize;
-            // d(state.robot, state.shelter)
-            // + path(state.robot, state.shelter, &region)
+            assert!(state.current_score != usize::MAX as isize);
         }
+        self.score = self
+            .states
+            .iter()
+            .fold(0, |acc, s| acc.max(s.current_score))
+            + self.steps as isize;
     }
     fn has_changed(&self, new_state: &Group) -> bool {
         let mut changed = false;
@@ -287,7 +268,10 @@ impl Group {
 }
 impl Ord for Group {
     fn cmp(&self, other: &Group) -> Ordering {
-        self.score().cmp(&other.score())
+        self.score
+            .cmp(&other.score)
+            .then_with(|| self.steps.cmp(&other.steps))
+        // too high: 8722479491
     }
 }
 impl Hash for Group {
@@ -319,13 +303,26 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
     let mut g = Group {
         states: states.clone(),
         steps: 0,
+        score: isize::MAX,
     };
     let mut best_score = HashMap::new();
     g.compute_score(&region, &shortest_paths);
+    best_score.insert(g.clone(), 0);
     q.push(Reverse(g));
+    let mut explored = 0usize;
     while let Some(Reverse(group)) = q.pop() {
-        // eprintln!("{:?}", &new_group_state);
+        explored += 1;
+
+        if explored % 100_000 == 0 {
+            eprintln!(
+                "explored: {explored}, queue: {}, steps: {}, score: {}",
+                q.len(),
+                group.steps,
+                group.score
+            );
+        }
         if group.is_goal_state() {
+            eprintln!("Found solution for region in {:?} steps", &group.steps);
             return group.steps;
         }
         if best_score
@@ -337,19 +334,6 @@ fn min_broadcast_instructions(region: &Region, states: Vec<(Search, Vec<Vec<usiz
         for instruction in Instruction::all() {
             let new_group_state = group.broadcast(instruction, &region, &shortest_paths);
             if group.has_changed(&new_group_state) {
-                // eprintln!("explore {instruction:?}");
-                // eprintln!(
-                //     "robots0: {:?}",
-                //     group.states.iter().map(|s| s.robot).collect::<Vec<_>>()
-                // );
-                // eprintln!(
-                //     "robots1: {:?}",
-                //     new_group_state
-                //         .states
-                //         .iter()
-                //         .map(|s| s.robot)
-                //         .collect::<Vec<_>>()
-                // );
                 match best_score.get(&new_group_state) {
                     None => {
                         best_score.insert(new_group_state.clone(), new_group_state.steps);
@@ -414,7 +398,16 @@ fn part2(raw_data: &str) -> usize {
     let regions = parse(raw_data);
     let mut total_mult = 1;
     for region in regions {
+        // remove the robots from the region so that we can 'move' them
+        // more easily and compare things without having to clone the entire
+        // region each time within the broadcast
         let robot_positions = locations_of(&region, Tile::Robot);
+        let mut region = region.clone();
+        locations_of(&region, Tile::Robot)
+            .into_iter()
+            .for_each(|robot| {
+                region[robot.0 as usize][robot.1 as usize] = Tile::Path;
+            });
         let search_state: Vec<_> = robot_positions
             .into_iter()
             .map(|robot| {
@@ -451,15 +444,6 @@ fn part2(raw_data: &str) -> usize {
                 )
             })
             .collect();
-        // remove the robots from the region so that we can 'move' them
-        // more easily and compare things without having to clone the entire
-        // region each time within the broadcast
-        let mut region = region.clone();
-        locations_of(&region, Tile::Robot)
-            .into_iter()
-            .for_each(|robot| {
-                region[robot.0 as usize][robot.1 as usize] = Tile::Path;
-            });
         total_mult *= min_broadcast_instructions(&region, search_state);
     }
     total_mult
