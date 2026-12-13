@@ -186,11 +186,11 @@ fn part1(raw_data: &str) -> usize {
     total_mult
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialOrd)]
+#[derive(Debug, Clone, Eq, PartialOrd)]
 struct Search {
     robot: Point,
     shelter: Point,
-    shortest_path: isize,
+    shortest_paths: Vec<Vec<usize>>,
     current_score: isize,
 }
 impl Ord for Search {
@@ -216,7 +216,10 @@ struct Group {
 }
 impl Group {
     fn score(&self) -> isize {
-        self.states.iter().fold(0, |acc, s| acc + s.current_score)
+        self.states
+            .iter()
+            .fold(0, |acc, s| acc.max(s.current_score))
+            + self.steps as isize
     }
     fn is_goal_state(&self) -> bool {
         self.states
@@ -241,27 +244,32 @@ impl Group {
         new_group_state
     }
     fn compute_score(&mut self, region: &Region) {
-        fn d(p: Point, q: Point) -> isize {
-            (p.0 - q.0).abs() + (p.1 - q.1).abs()
-        }
-        fn path(p: Point, q: Point, r: &Region) -> isize {
-            path_length_to_goal_from(&r, p, q).expect("?") as isize // unwrap_or(usize::MAX) as isize
-        }
-        // for i in 0..self.states.len() {
-        //     self.states[i].current_score = 0;
-        //     for j in 0..self.states.len() {
-        //         self.states[i].current_score +=
-        //             d(self.states[j].robot, self.states[j].shelter)
-        //                 .max(self.states[i].current_score);
-        //     }
-        //     // self.states[i].current_score += self.steps as isize / self.states.len() as isize;
-        //     self.states[i].current_score += self.steps as isize;
+        // fn d(p: Point, q: Point, _r: &Region) -> isize {
+        //     (p.0 - q.0).abs() + (p.1 - q.1).abs()
         // }
-
+        // fn path(p: Point, q: Point, r: &Region) -> isize {
+        //     path_length_to_goal_from(&r, p, q).expect("?") as isize // unwrap_or(usize::MAX) as isize
+        // }
         for state in self.states.iter_mut() {
-            state.current_score = d(state.robot, state.shelter)
-                // + path(state.robot, state.shelter, &region)
-                + self.steps as isize;
+            // eprintln!("robot at {:?}", state.robot);
+            // state.shortest_paths.iter().for_each(|r| {
+            //     r.iter().for_each(|c| {
+            //         if *c == usize::MAX {
+            //             eprint!(" x ");
+            //         } else {
+            //             eprint!(" {:?} ", c);
+            //         }
+            //     });
+            //     eprintln!("");
+            // });
+            state.current_score = *state
+                .shortest_paths
+                .get(state.robot.0 as usize)
+                .and_then(|v| v.get(state.robot.1 as usize))
+                .unwrap() as isize;
+            // state.current_score = d(state.robot, state.shelter, &region) as isize;
+            // d(state.robot, state.shelter)
+            // + path(state.robot, state.shelter, &region)
         }
     }
     fn has_changed(&self, new_state: &Group) -> bool {
@@ -291,6 +299,11 @@ impl PartialEq for Group {
     }
 }
 fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
+    eprintln!(
+        "beginning search of region with size: {},{}",
+        region.len(),
+        region[0].len()
+    );
     let mut q = BinaryHeap::new();
     let mut g = Group {
         states: states.clone(),
@@ -305,12 +318,14 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
         if group.is_goal_state() {
             return group.steps;
         }
-        if seen.contains(&group) {
+        if best_score
+            .get(&group)
+            .is_some_and(|steps| group.steps > *steps)
+        {
             continue;
         }
         for instruction in Instruction::all() {
             let new_group_state = group.broadcast(instruction, &region);
-            // if trying to move has no impact, all robots are stuck
             if group.has_changed(&new_group_state) {
                 // eprintln!("explore {instruction:?}");
                 // eprintln!(
@@ -327,11 +342,12 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
                 // );
                 match best_score.get(&new_group_state) {
                     None => {
-                        best_score.insert(new_group_state.clone(), new_group_state.score());
+                        best_score.insert(new_group_state.clone(), new_group_state.steps);
                         q.push(Reverse(new_group_state));
                     }
                     Some(previous_score) => {
-                        if *previous_score > new_group_state.score() {
+                        if *previous_score > new_group_state.steps {
+                            best_score.insert(new_group_state.clone(), new_group_state.steps);
                             q.push(Reverse(new_group_state));
                         }
                     }
@@ -341,6 +357,30 @@ fn min_broadcast_instructions(region: &Region, states: &Vec<Search>) -> usize {
         seen.insert(group.clone());
     }
     1
+}
+fn distances_from_shelter(shelter: Point, region: &Region) -> Vec<Vec<usize>> {
+    let mut d = vec![];
+    for r in 0..region.len() {
+        let mut row = vec![];
+        for c in 0..region[r].len() {
+            if let Tile::Path = region[r][c] {
+                if let Some(distance) =
+                    path_length_to_goal_from(&region, shelter, (r as isize, c as isize))
+                {
+                    row.push(distance);
+                } else {
+                    row.push(usize::MAX);
+                }
+            } else if let Tile::Shelter = region[r][c] {
+                row.push(0);
+            } else {
+                row.push(usize::MAX);
+            }
+        }
+        d.push(row);
+    }
+    eprintln!("path precomputation complete");
+    d
 }
 fn part2(raw_data: &str) -> usize {
     // this feels like an A* type situation, but also we now
@@ -369,10 +409,23 @@ fn part2(raw_data: &str) -> usize {
                     })
                     .min_by_key(|t| t.0)
                     .expect("no shelter found for robot");
+                let path_cache = distances_from_shelter(shelter, &region);
+                // eprintln!("wtf? {shelter:?}");
+                // path_cache.iter().for_each(|r| {
+                //     r.iter().for_each(|c| {
+                //         if *c == usize::MAX {
+                //             eprint!(" x ");
+                //         } else {
+                //             eprint!(" {:?} ", c);
+                //         }
+                //     });
+                //     eprintln!("");
+                // });
+                // eprintln!("wtf?");
                 Search {
                     robot,
                     shelter,
-                    shortest_path: steps as isize,
+                    shortest_paths: path_cache,
                     current_score: isize::MAX,
                 }
             })
