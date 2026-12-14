@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::fs;
 
@@ -73,7 +74,7 @@ impl Direction {
             Up => (-1, 0),
             Right => (0, 1),
             Down => (1, 0),
-            Left => (-1, 0),
+            Left => (0, -1),
         }
     }
 }
@@ -101,7 +102,7 @@ impl Schematic {
             Direction::Up => (0, midpoint),
             Direction::Down => (maze.len() - 1, midpoint),
             Direction::Left => (midpoint, 0),
-            Direction::Right => (midpoint, (maze.len() - 1)),
+            Direction::Right => (midpoint, maze.len() - 1),
         };
         let goal = match exit_to {
             Direction::Up => (0, midpoint),
@@ -109,17 +110,28 @@ impl Schematic {
             Direction::Left => (midpoint, 0),
             Direction::Right => (midpoint, (maze.len() - 1)),
         };
+        let mut seen = HashSet::new();
         let mut q = VecDeque::new();
         q.push_front((start, 0));
         while let Some((tile, steps)) = q.pop_front() {
             if tile == goal {
                 return Some(steps);
             }
-            for direction in Direction::all() {
-                // TODO: explore if not blocked
+            if seen.contains(&tile) {
+                continue;
             }
+            for direction in Direction::all() {
+                let (dy, dx) = direction.dydx();
+                let target = (tile.0 as isize + dy, tile.1 as isize + dx);
+                if let Some(Tile::Path) = maze
+                    .get(target.0 as usize)
+                    .and_then(|v| v.get(target.1 as usize))
+                {
+                    q.push_back(((target.0 as usize, target.1 as usize), steps + 1));
+                }
+            }
+            seen.insert(tile);
         }
-
         None
     }
 }
@@ -348,6 +360,28 @@ Room "2":
         */
         let schematic = parse(&EXAMPLE_INPUT);
         let paths = [
+            (Direction::Down, Direction::Right, Some(4)),
+            (Direction::Down, Direction::Up, Some(6)),
+            (Direction::Left, Direction::Right, Some(6)),
+            (Direction::Left, Direction::Up, Some(8)),
+            (Direction::Right, Direction::Left, Some(6)),
+            (Direction::Right, Direction::Down, Some(4)),
+            (Direction::Up, Direction::Left, Some(8)),
+            (Direction::Up, Direction::Down, Some(6)),
+            (Direction::Left, Direction::Down, Some(4)),
+            (Direction::Up, Direction::Right, Some(4)),
+        ];
+        for (dir_in, dir_out, steps) in paths.into_iter() {
+            let maybe_steps = schematic.shortest_path_through('T', dir_in, dir_out);
+            assert_eq!(
+                steps,
+                maybe_steps,
+                "failed for {:?} with {:?}",
+                (dir_in, dir_out),
+                maybe_steps
+            );
+        }
+        let paths = [
             (Direction::Down, Direction::Right, None),
             (Direction::Down, Direction::Up, None),
             (Direction::Left, Direction::Right, None),
@@ -356,11 +390,11 @@ Room "2":
             (Direction::Right, Direction::Down, None),
             (Direction::Up, Direction::Left, None),
             (Direction::Up, Direction::Down, None),
-            (Direction::Left, Direction::Down, Some(5)),
-            (Direction::Up, Direction::Right, Some(5)),
+            (Direction::Left, Direction::Down, Some(4)),
+            (Direction::Up, Direction::Right, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            let maybe_steps = schematic.shortest_path_through('T', dir_in, dir_out);
+            let maybe_steps = schematic.shortest_path_through('t', dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
