@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::fs;
 
 fn main() {
@@ -62,6 +63,10 @@ enum Direction {
     Left,
 }
 impl Direction {
+    fn all() -> [Direction; 4] {
+        use Direction::*;
+        [Up, Right, Down, Left]
+    }
     fn dydx(&self) -> Point {
         use Direction::*;
         match &self {
@@ -92,6 +97,28 @@ impl Schematic {
         let midpoint = maze.len() / 2;
         assert_eq!(Tile::Path, maze[0][midpoint]);
         assert_eq!(Tile::Path, maze[midpoint][0]);
+        let start = match enter_from {
+            Direction::Up => (0, midpoint),
+            Direction::Down => (maze.len() - 1, midpoint),
+            Direction::Left => (midpoint, 0),
+            Direction::Right => (midpoint, (maze.len() - 1)),
+        };
+        let goal = match exit_to {
+            Direction::Up => (0, midpoint),
+            Direction::Down => (maze.len() - 1, midpoint),
+            Direction::Left => (midpoint, 0),
+            Direction::Right => (midpoint, (maze.len() - 1)),
+        };
+        let mut q = VecDeque::new();
+        q.push_front((start, 0));
+        while let Some((tile, steps)) = q.pop_front() {
+            if tile == goal {
+                return Some(steps);
+            }
+            for direction in Direction::all() {
+                // TODO: explore if not blocked
+            }
+        }
 
         None
     }
