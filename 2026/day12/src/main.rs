@@ -6,6 +6,30 @@ fn main() {
     eprintln!("p2: {}", part2(&raw_data));
 }
 fn part1(input: &str) -> usize {
+    // I'm pretty sure what we need to do is compute properties of the mundane
+    // maps and then use that at each layer above to influence and inform searches
+    // above us.
+    // For example, in the given example code T is open from all 4 directions and
+    // can be traverse from each entrance to exit in [t,d,l,r] steps. Then, room
+    // t is only able to allow left to down paths, and up to right paths. that
+    // means you can't enter it from certain directions if you're wanting to
+    // move across it from left to right, you'd have to pass through it. For 9,
+    // you can enter it, but there is no open path to follow so effectively, it's
+    // a dead end and a wall in the layer above it. Room 2 allows traversals of
+    // down to right, left to up. So, for each mundane grid we can compute the
+    // path count from direction to direction (r, id->od, steps) and I suppose
+    // have a none or some sort of blocked status to report. Then, in recursive
+    // mode, we can tell which moves are available to walk, and the steps are
+    // precomputed so we can sum those up. Since each map is expande from itself,
+    // then if we solve and cache it once, then when we expand it and want to travel
+    // through it from direction d1 out through d2, we should be able to tell how
+    // many steps that would take / if its possible to do so.
+    // given that even recursive rooms expand to larger portions of themselves and
+    // other maps. solving this dynamic programing style where we only compute
+    // the shortest paths through the mundance once, then shortested path throw
+    // the recursive structure, should give us a cached baseline for then counting
+    // the total number of steps. Though I think the hardest thing here is trying to
+    // figure out what the right representation and function calls are to do this.
     0
 }
 fn part2(input: &str) -> usize {
@@ -24,7 +48,21 @@ struct RoomDefinition {
     recursive: Grid<char>,
     mundane: Grid<Tile>,
 }
-fn parse(input: &str) -> Vec<RoomDefinition> {
+#[derive(Debug, Clone)]
+struct Schematic {
+    definitions: Vec<RoomDefinition>,
+}
+impl Schematic {
+    fn deploy_mundane(&self, name: char) -> &Grid<Tile> {
+        let def = self
+            .definitions
+            .iter()
+            .find(|&def| def.name == name)
+            .expect(&format!("schematic missing name {}", name));
+        &def.mundane
+    }
+}
+fn parse(input: &str) -> Schematic {
     use std::iter::Peekable;
     use std::str::Lines;
     let mut iter = input.lines().peekable();
@@ -96,7 +134,7 @@ fn parse(input: &str) -> Vec<RoomDefinition> {
             mundane,
         });
     }
-    rooms
+    Schematic { definitions: rooms }
 }
 
 #[cfg(test)]
@@ -164,7 +202,7 @@ Room "2":
     use super::*;
     #[test]
     fn parse_test() {
-        let defs = parse(&EXAMPLE_INPUT);
+        let defs = parse(&EXAMPLE_INPUT).definitions;
         assert_eq!(4, defs.len(), "{:?}", defs);
         assert_eq!('T', defs[0].name, "{:?}", defs);
         assert_eq!('t', defs[1].name, "{:?}", defs);
