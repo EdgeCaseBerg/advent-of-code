@@ -30,6 +30,7 @@ fn part1(input: &str) -> usize {
     // the recursive structure, should give us a cached baseline for then counting
     // the total number of steps. Though I think the hardest thing here is trying to
     // figure out what the right representation and function calls are to do this.
+    let schematic = parse(input);
     0
 }
 fn part2(input: &str) -> usize {
@@ -37,6 +38,7 @@ fn part2(input: &str) -> usize {
 }
 
 type Grid<T> = Vec<Vec<T>>;
+type Point = (isize, isize);
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum Tile {
     Wall,
@@ -52,6 +54,24 @@ struct RoomDefinition {
 struct Schematic {
     definitions: Vec<RoomDefinition>,
 }
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum Direction {
+    Up,
+    Right,
+    Down,
+    Left,
+}
+impl Direction {
+    fn dydx(&self) -> Point {
+        use Direction::*;
+        match &self {
+            Up => (-1, 0),
+            Right => (0, 1),
+            Down => (1, 0),
+            Left => (-1, 0),
+        }
+    }
+}
 impl Schematic {
     fn deploy_mundane(&self, name: char) -> &Grid<Tile> {
         let def = self
@@ -60,6 +80,20 @@ impl Schematic {
             .find(|&def| def.name == name)
             .expect(&format!("schematic missing name {}", name));
         &def.mundane
+    }
+    // this is what we'll be caching dp style most likely.
+    fn shortest_path_through(
+        &self,
+        name: char,
+        enter_from: Direction,
+        exit_to: Direction,
+    ) -> Option<usize> {
+        let maze = self.deploy_mundane(name);
+        let midpoint = maze.len() / 2;
+        assert_eq!(Tile::Path, maze[0][midpoint]);
+        assert_eq!(Tile::Path, maze[midpoint][0]);
+
+        None
     }
 }
 fn parse(input: &str) -> Schematic {
@@ -211,5 +245,106 @@ Room "2":
         use Tile::*;
         assert_eq!(vec!['t', '2', 't', 't', 't'], defs[2].recursive[2]);
         assert_eq!(vec![Path, Path, Wall, Path, Path], defs[2].mundane[2]);
+    }
+    const DEPLOYED_T: &str = r#"
+##.####.####.####.####.##
+###.##..####..###..####.#
+..#....#....#....#....#..
+#.#####..##..###..###.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+#..#####.##..#####.###..#
+..#....#....#....#....#..
+##..##.#####..##.####..##
+##.####.####.####.####.##
+##.####.####.####.####.##
+##..###..###..##..####..#
+..#....#....#....#....#..
+#...##...##..####..##...#
+##.####.####.####.####.##   
+##.####.####.####.####.##
+##..###..###..##..#####.#
+..#....#....#....#....#..
+#..###..###..####..##.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+###.####.###..####.###..#
+..#....#....#....#....#..
+#.####.####..###.####..##
+##.####.####.####.####.##"#;
+    // #[test]
+    fn deploy_test() {
+        let map: Grid<Tile> = DEPLOYED_T
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|line| {
+                line.chars()
+                    .map(|c| match c {
+                        '#' => Tile::Wall,
+                        '.' => Tile::Path,
+                        _ => panic!("uh wat"),
+                    })
+                    .collect()
+            })
+            .collect();
+        let schematic = parse(&EXAMPLE_INPUT);
+
+        assert_eq!(
+            'T', schematic.definitions[0].name,
+            "{:?}",
+            schematic.definitions
+        );
+        // TODO: change this the above deployed is a single deployment
+        // of the recursive mode to expand the 5x5 to 25x25 but I'm not
+        // if I'll even code that in, it would probably be more memory
+        // efficient _not_ to and just solve each piece individually and then
+        // represent each layer with which directions you're allowed and all that.
+        // since each layers tile is isomorphic to another layer's tile eventually.
+        // in my mind
+        assert_eq!(&map, schematic.deploy_mundane('T'));
+    }
+    #[test]
+    fn single_maze_traversal() {
+        /*    |
+              v
+            ##.##
+            ##..#
+         -> ..#.. <-
+            #...#
+            ##.##
+              ^
+              |
+        Off by one errors will be potentials here since we'll need
+        to count the step INTO the maze or maybe out of it? Not sure
+        yet because that will be a function of the meta-grid itself being
+        traverse I suppose.
+        */
+        let schematic = parse(&EXAMPLE_INPUT);
+        let paths = [
+            (Direction::Down, Direction::Right, None),
+            (Direction::Down, Direction::Up, None),
+            (Direction::Left, Direction::Right, None),
+            (Direction::Left, Direction::Up, None),
+            (Direction::Right, Direction::Left, None),
+            (Direction::Right, Direction::Down, None),
+            (Direction::Up, Direction::Left, None),
+            (Direction::Up, Direction::Down, None),
+            (Direction::Left, Direction::Down, Some(5)),
+            (Direction::Up, Direction::Right, Some(5)),
+        ];
+        for (dir_in, dir_out, steps) in paths.into_iter() {
+            let maybe_steps = schematic.shortest_path_through('T', dir_in, dir_out);
+            assert_eq!(
+                steps,
+                maybe_steps,
+                "failed for {:?} with {:?}",
+                (dir_in, dir_out),
+                maybe_steps
+            );
+        }
+    }
+    #[test]
+    fn example() {
+        assert_eq!(19472200, part1(&EXAMPLE_INPUT));
     }
 }
