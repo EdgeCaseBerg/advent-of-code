@@ -91,6 +91,11 @@ struct IsoMap {
     exit: Direction,
     steps: usize,
 }
+// ═ ║ ╔ ╗  ╚ ╝ ╠ ╣ ╦ ╩ ╬ <-- could we reduce each to this?
+fn is_iso_map_open(isomaps: &Vec<IsoMap>, in_direction: Direction) -> bool {
+    // isomaps.filter(|i| i.enter == in_direction)
+    false
+}
 impl Schematic {
     fn deploy_mundane(&self, name: char) -> &Grid<Tile> {
         let def = self
@@ -113,17 +118,17 @@ impl Schematic {
                 Direction::all()
                     .into_iter()
                     .filter(move |d| *d != enter)
-                    .filter_map(
-                        move |exit| match self.shortest_path_through(name, enter, exit) {
+                    .filter_map(move |exit| {
+                        match self.shortest_path_through_mundane(name, enter, exit) {
                             Some(steps) => Some(IsoMap { enter, exit, steps }),
                             None => None,
-                        },
-                    )
+                        }
+                    })
             })
             .collect()
     }
     // this is what we'll be caching dp style most likely.
-    fn shortest_path_through(
+    fn shortest_path_through_mundane(
         &self,
         name: char,
         enter_from: Direction,
@@ -393,7 +398,7 @@ Room "2":
             (Direction::Up, Direction::Right, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            let maybe_steps = schematic.shortest_path_through('T', dir_in, dir_out);
+            let maybe_steps = schematic.shortest_path_through_mundane('T', dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -415,7 +420,7 @@ Room "2":
             (Direction::Up, Direction::Right, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            let maybe_steps = schematic.shortest_path_through('t', dir_in, dir_out);
+            let maybe_steps = schematic.shortest_path_through_mundane('t', dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
