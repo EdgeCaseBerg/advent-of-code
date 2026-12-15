@@ -33,6 +33,7 @@ fn part1(input: &str) -> usize {
     // the total number of steps. Though I think the hardest thing here is trying to
     // figure out what the right representation and function calls are to do this.
     let schematic = parse(input);
+    let initial_room = 'T';
     0
 }
 fn part2(input: &str) -> usize {
@@ -78,6 +79,12 @@ impl Direction {
         }
     }
 }
+#[derive(Debug)]
+struct IsoMap {
+    enter: Direction,
+    exit: Direction,
+    steps: usize,
+}
 impl Schematic {
     fn deploy_mundane(&self, name: char) -> &Grid<Tile> {
         let def = self
@@ -86,6 +93,28 @@ impl Schematic {
             .find(|&def| def.name == name)
             .expect(&format!("schematic missing name {}", name));
         &def.mundane
+    }
+    fn isomorph(&self, name: char) -> Vec<IsoMap> {
+        let def = self
+            .definitions
+            .iter()
+            .find(|&def| def.name == name)
+            .expect(&format!("schematic missing name {}", name));
+
+        Direction::all()
+            .into_iter()
+            .flat_map(move |enter| {
+                Direction::all()
+                    .into_iter()
+                    .filter(move |d| *d != enter)
+                    .filter_map(
+                        move |exit| match self.shortest_path_through(name, enter, exit) {
+                            Some(steps) => Some(IsoMap { enter, exit, steps }),
+                            None => None,
+                        },
+                    )
+            })
+            .collect()
     }
     // this is what we'll be caching dp style most likely.
     fn shortest_path_through(
@@ -313,19 +342,6 @@ Room "2":
 ##.####.####.####.####.##"#;
     // #[test]
     fn deploy_test() {
-        let map: Grid<Tile> = DEPLOYED_T
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(|line| {
-                line.chars()
-                    .map(|c| match c {
-                        '#' => Tile::Wall,
-                        '.' => Tile::Path,
-                        _ => panic!("uh wat"),
-                    })
-                    .collect()
-            })
-            .collect();
         let schematic = parse(&EXAMPLE_INPUT);
 
         assert_eq!(
@@ -340,7 +356,6 @@ Room "2":
         // represent each layer with which directions you're allowed and all that.
         // since each layers tile is isomorphic to another layer's tile eventually.
         // in my mind
-        assert_eq!(&map, schematic.deploy_mundane('T'));
     }
     #[test]
     fn single_maze_traversal() {
@@ -403,6 +418,22 @@ Room "2":
                 maybe_steps
             );
         }
+    }
+    #[test]
+    fn isomorph_mundance_conversion() {
+        let schematic = parse(&EXAMPLE_INPUT);
+        let constraints_of_T = schematic.isomorph('T');
+        for d in Direction::all() {
+            assert!(constraints_of_T.iter().find(|c| c.enter == d).is_some());
+            assert!(constraints_of_T.iter().find(|c| c.exit == d).is_some());
+        }
+        let constraints_of_t = schematic.isomorph('t');
+        assert!(
+            constraints_of_t
+                .iter()
+                .find(|c| c.enter == Direction::Left && c.exit == Direction::Right)
+                .is_none()
+        );
     }
     #[test]
     fn example() {
