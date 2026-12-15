@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::fs;
@@ -34,6 +35,11 @@ fn part1(input: &str) -> usize {
     // figure out what the right representation and function calls are to do this.
     let schematic = parse(input);
     let initial_room = 'T';
+    type Level = usize;
+    // each room at each level will have a different cost, therefore a different
+    // isomap. This should be fine, there are 36 rooms, 8 levels where the lowest
+    // one is the mundane path
+    let mut cache: HashMap<(char, Level), Vec<IsoMap>> = HashMap::new();
     0
 }
 fn part2(input: &str) -> usize {
