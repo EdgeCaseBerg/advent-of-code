@@ -85,12 +85,15 @@ impl Direction {
         }
     }
 }
-#[derive(Debug)]
+// A mundane map and every tile in a layer above can be reduced to the cost it takes
+// to travel through the tile.
+#[derive(Debug, Clone)]
 struct IsoMap {
     enter: Direction,
     exit: Direction,
     steps: usize,
 }
+type Level = usize;
 // ═ ║ ╔ ╗  ╚ ╝ ╠ ╣ ╦ ╩ ╬ <-- could we reduce each to this?
 fn is_iso_map_open(isomaps: &Vec<IsoMap>, in_direction: Direction) -> bool {
     // isomaps.filter(|i| i.enter == in_direction)
@@ -135,8 +138,8 @@ impl Schematic {
         exit_to: Direction,
     ) -> Option<usize> {
         let maze = self.deploy_mundane(name);
-        let midpoint = maze.len() / 2;
-        assert_eq!(Tile::Path, maze[0][midpoint]);
+        let midpoint = (maze.len() - 1) / 2;
+        assert_eq!(Tile::Path, maze[0][midpoint], "{:?}", (&maze, midpoint));
         assert_eq!(Tile::Path, maze[midpoint][0]);
         let start = match enter_from {
             Direction::Up => (0, midpoint),
