@@ -1,3 +1,5 @@
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
@@ -94,7 +96,73 @@ fn solve_depth(
 }
 
 fn recursive_isomorph(grid: &Grid<char>, isomaps: &HashMap<char, &Vec<IsoMap>>) -> Vec<IsoMap> {
-    vec![]
+    Direction::all()
+        .into_iter()
+        .flat_map(move |enter| {
+            Direction::all()
+                .into_iter()
+                .filter(move |d| *d != enter)
+                .filter_map(move |exit| {
+                    match shortest_path_through_recursive(&grid, &isomaps, enter, exit) {
+                        Some(steps) => Some(IsoMap { enter, exit, steps }),
+                        None => None,
+                    }
+                })
+        })
+        .collect()
+}
+fn shortest_path_through_recursive(
+    maze: &Grid<char>,
+    isomaps: &HashMap<char, &Vec<IsoMap>>,
+    enter_from: Direction,
+    exit_to: Direction,
+) -> Option<usize> {
+    let midpoint = (maze.len() - 1) / 2;
+    let start = match enter_from {
+        Direction::Up => (0, midpoint),
+        Direction::Down => (maze.len() - 1, midpoint),
+        Direction::Left => (midpoint, 0),
+        Direction::Right => (midpoint, maze.len() - 1),
+    };
+    let goal = match exit_to {
+        Direction::Up => (0, midpoint),
+        Direction::Down => (maze.len() - 1, midpoint),
+        Direction::Left => (midpoint, 0),
+        Direction::Right => (midpoint, (maze.len() - 1)),
+    };
+    let mut weighted_q = BinaryHeap::from([Reverse((0, start, enter_from))]);
+    let mut best_distances = HashMap::from([(start, 0)]);
+    while let Some(Reverse((total_steps, position, came_from))) = weighted_q.pop() {
+        if best_distances
+            .get(&position)
+            .is_some_and(|best| *best < total_steps)
+        {
+            continue;
+        }
+
+        let Some(name) = maze.get(position.0).and_then(|v| v.get(position.1)) else {
+            continue;
+        };
+        for IsoMap { exit, steps, .. } in isomaps[&name].iter().filter(|iso| iso.enter == came_from)
+        {
+            let (dy, dx) = exit.dydx();
+            let next_position = (position.0 as isize + dy, position.1 as isize + dx);
+            if maze
+                .get(next_position.0 as usize)
+                .and_then(|v| v.get(next_position.1 as usize))
+                .is_none()
+            {
+                continue;
+            }
+            let next_position = (
+                (position.0 as isize + dy) as usize,
+                (position.1 as isize + dx) as usize,
+            );
+            best_distances.insert(next_position, total_steps + steps);
+            weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
+        }
+    }
+    best_distances.get(&goal).copied()
 }
 
 fn part2(_input: &str) -> usize {
@@ -139,6 +207,15 @@ impl Direction {
             Left => (0, -1),
         }
     }
+    fn flip(&self) -> Direction {
+        use Direction::*;
+        match self {
+            Up => Down,
+            Down => Up,
+            Left => Right,
+            Right => Left,
+        }
+    }
 }
 // A mundane map and every tile in a layer above can be reduced to the cost it takes
 // to travel through the tile.
@@ -150,10 +227,10 @@ struct IsoMap {
 }
 type Level = usize;
 // ═ ║ ╔ ╗  ╚ ╝ ╠ ╣ ╦ ╩ ╬ <-- could we reduce each to this?
-fn is_iso_map_open(isomaps: &Vec<IsoMap>, in_direction: Direction) -> bool {
-    // isomaps.filter(|i| i.enter == in_direction)
-    false
-}
+// fn is_iso_map_open(isomaps: &Vec<IsoMap>, in_direction: Direction) -> bool {
+//     // isomaps.filter(|i| i.enter == in_direction)
+//     false
+// }
 impl Schematic {
     fn deploy_mundane(&self, name: char) -> &Grid<Tile> {
         let def = self
