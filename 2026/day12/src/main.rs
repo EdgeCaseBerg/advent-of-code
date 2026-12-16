@@ -35,14 +35,69 @@ fn part1(input: &str) -> usize {
     // figure out what the right representation and function calls are to do this.
     let schematic = parse(input);
     let initial_room = 'T';
-    type Level = usize;
     // each room at each level will have a different cost, therefore a different
     // isomap. This should be fine, there are 36 rooms, 8 levels where the lowest
     // one is the mundane path
-    let mut cache: HashMap<(char, Level), Vec<IsoMap>> = HashMap::new();
-    0
+    let mut cache: HashMap<(char, Level), Vec<IsoMap>> = schematic
+        .definitions
+        .iter()
+        .map(|definition| ((definition.name, 0), schematic.isomorph(definition.name)))
+        .collect();
+    // We now have the base layer, so we "just" need to recursively expand each room
+    // and solve them into the appropriate isomap which can then be solved and counted
+    // in such a way that we can walk from left to right without failing and whatnot.
+    solve_depth(&schematic, &mut cache, 8);
+    let costs = &cache[&(initial_room, 8)];
+    if let Some(isomap) = costs
+        .iter()
+        .find(|iso| iso.enter == Direction::Left && iso.exit == Direction::Right)
+    {
+        isomap.steps
+    } else {
+        panic!("no entrance on the left or exit on the right for T, which is wrong!");
+    }
 }
-fn part2(input: &str) -> usize {
+fn solve_depth(
+    schematic: &Schematic,
+    cache: &mut HashMap<(char, Level), Vec<IsoMap>>,
+    depth: usize,
+) {
+    let rooms: HashMap<char, _> = if depth == 0 {
+        // at depth 0 we just need to traverse the mundane rooms which is easy.
+        // because we already precomputed them in part1's setup
+        cache
+            .iter()
+            .filter(|(k, _)| k.1 == 0)
+            .map(|(k, v)| (k.0, v))
+            .collect()
+    } else {
+        // at depth n, we need the layer underneath us to be solved first
+        solve_depth(&schematic, cache, depth - 1);
+        // then, with that solved, we can pull out the room isomorphs for traversal:
+        cache
+            .iter()
+            .filter(|(k, _)| k.1 == depth - 1)
+            .map(|(k, v)| (k.0, v))
+            .collect()
+    };
+    // Now that we have the room isomorphs, the layer needs to be traverse.
+    // so that we can resolve THIS layer (which potentialy is fed to the one above us)
+    let solved: Vec<(char, Vec<IsoMap>)> = schematic
+        .definitions
+        .iter()
+        .map(|def| (def.name, recursive_isomorph(&def.recursive, &rooms)))
+        .collect();
+    // And now that it's been solved, insert it into the cache for the previous call
+    for (name, isomaps) in solved {
+        cache.insert((name, depth), isomaps);
+    }
+}
+
+fn recursive_isomorph(grid: &Grid<char>, isomaps: &HashMap<char, &Vec<IsoMap>>) -> Vec<IsoMap> {
+    vec![]
+}
+
+fn part2(_input: &str) -> usize {
     0
 }
 
