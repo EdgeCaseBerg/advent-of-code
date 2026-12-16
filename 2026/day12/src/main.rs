@@ -155,10 +155,7 @@ fn shortest_path_through_recursive(
             {
                 continue;
             }
-            let next_position = (
-                (position.0 as isize + dy) as usize,
-                (position.1 as isize + dx) as usize,
-            );
+            let next_position = (next_position.0 as usize, next_position.1 as usize);
             best_distances.insert(next_position, total_steps + steps);
             weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
         }
