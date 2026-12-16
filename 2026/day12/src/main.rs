@@ -132,7 +132,7 @@ fn shortest_path_through_recursive(
         Direction::Right => (midpoint, (maze.len() - 1)),
     };
     let mut weighted_q = BinaryHeap::from([Reverse((0, start, enter_from))]);
-    let mut best_distances = HashMap::from([(start, 0)]);
+    let mut best_distances = HashMap::from([(start, usize::MAX)]);
     while let Some(Reverse((total_steps, position, came_from))) = weighted_q.pop() {
         if best_distances
             .get(&position)
@@ -156,8 +156,13 @@ fn shortest_path_through_recursive(
                 continue;
             }
             let next_position = (next_position.0 as usize, next_position.1 as usize);
-            best_distances.insert(next_position, total_steps + steps);
-            weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
+            if best_distances
+                .get(&next_position)
+                .is_none_or(|&best_so_far| best_so_far > total_steps + steps)
+            {
+                best_distances.insert(next_position, total_steps + steps);
+                weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
+            }
         }
     }
     best_distances.get(&goal).copied()
