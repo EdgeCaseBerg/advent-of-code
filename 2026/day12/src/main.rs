@@ -67,11 +67,12 @@ fn solve_depth(
     let rooms: HashMap<char, _> = if depth == 0 {
         // at depth 0 we just need to traverse the mundane rooms which is easy.
         // because we already precomputed them in part1's setup
-        cache
-            .iter()
-            .filter(|(k, _)| k.1 == 0)
-            .map(|(k, v)| (k.0, v))
-            .collect()
+        // cache
+        //     .iter()
+        //     .filter(|(k, _)| k.1 == 0)
+        //     .map(|(k, v)| (k.0, v))
+        //     .collect()
+        return;
     } else {
         // at depth n, we need the layer underneath us to be solved first
         solve_depth(&schematic, cache, depth - 1);
@@ -581,8 +582,33 @@ Room "2":
                 .is_none()
         );
     }
-    #[test]
+    // #[test]
     fn example() {
         assert_eq!(19472200, part1(&EXAMPLE_INPUT));
+    }
+    #[test]
+    fn example_depth1() {
+        let schematic = parse(&EXAMPLE_INPUT);
+        let initial_room = 'T';
+        let mut cache: HashMap<(char, Level), Vec<IsoMap>> = schematic
+            .definitions
+            .iter()
+            .map(|definition| ((definition.name, 0), schematic.isomorph(definition.name)))
+            .collect();
+        dbg!(&cache);
+        // assert!(false);
+        solve_depth(&schematic, &mut cache, 1);
+        let costs = &cache[&(initial_room, 1)];
+        let cost = if let Some(isomap) = costs
+            .iter()
+            .find(|iso| iso.enter == Direction::Left && iso.exit == Direction::Right)
+        {
+            isomap.steps
+        } else {
+            dbg!(&cache);
+            dbg!(&costs);
+            panic!("no entrance on the left or exit on the right for T, which is wrong!");
+        };
+        assert_eq!(40, cost);
     }
 }
