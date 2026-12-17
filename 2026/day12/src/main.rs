@@ -48,6 +48,45 @@ fn part1(input: &str) -> usize {
     // We now have the base layer, so we "just" need to recursively expand each room
     // and solve them into the appropriate isomap which can then be solved and counted
     // in such a way that we can walk from left to right without failing and whatnot.
+    /* MAJOR IMPORTANT THING THAT MOMOI NEEDS TO TELL YOU.
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣤⣴⣿⣿⣿⣷⣤⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣾⠿⡋⠕⠶⣆⢿⣿⣿⣧⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣾⢟⡥⠊⣡⣤⡤⠿⠼⠿⠿⣿⣧⣤⣀⡀⠀⣀⣤⣶⣶⡾⠟⠛⢿⣿⣿⣶⣄⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣤⣿⠵⠛⠋⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠙⠛⠯⣤⡖⠚⠛⠛⡇⢻⣿⣿⣿⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⠶⠉⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰⠶⣍⠳⣆⠀⡆⣸⣿⣿⣿⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠞⢁⡴⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⡄⠘⢣⣱⣿⣿⣿⣿⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⠃⡰⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡤⣻⠀⠀⠀⢻⠀⠈⢻⣿⣿⣿⡟⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣇⣼⠁⠀⠀⠀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡠⠴⠊⠉⠀⣿⠀⠀⠀⠈⡇⠀⠈⢻⣿⣿⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡜⠉⣧⣤⣤⠤⠖⠹⢥⣤⡤⠤⠴⠢⢤⣤⠴⠒⠊⠉⠀⠀⠀⠀⠀⡏⠀⠀⠀⠀⡁⠀⠀⠘⣿⣿⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⠁⠀⢀⡜⠀⠀⠀⠀⠀⠘⠇⠀⠀⠀⠀⠀⠀⢀⣀⠤⠄⠀⠀⠀⠀⢷⠀⠀⠀⢀⠇⠀⠀⠀⣿⣿⣧⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣇⡠⠤⠼⢡⣿⣶⣤⣤⣄⣀⡀⠀⠀⠀⠀⠀⠐⠉⡁⠀⠀⠀⠀⠀⠀⠀⠙⠦⣀⠞⠀⠀⠀⢰⣿⣿⣿⡀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡞⠉⠀⠀⠀⠀⠉⠉⠉⠉⠉⢉⡁⠀⢀⡀⠀⠀⠀⠰⣿⣤⣤⡀⠀⠀⠀⠀⠀⣤⠋⠀⠀⠀⠀⢸⣿⣿⣿⣧⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⣀⣈⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⢻⠟⠁⠘⢤⡤⠀⠀⠀⠙⠛⠻⠿⠦⢤⣠⠞⠀⠀⠀⠀⠀⠀⢸⣿⣿⣿⣿⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⣠⠞⠉⣩⠏⠳⠦⣀⡀⠀⠀⠀⠀⠀⠀⠀⢸⡀⢀⣠⠞⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⢁⣀⠀⣀⠶⠚⠙⠒⠚⢿⣿⣿⢿⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⡏⣶⠚⠉⠀⠀⢀⡼⠉⠑⠒⠤⣤⣀⡀⠀⠈⠉⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⣿⣿⣶⠉⠀⠀⠀⠀⠀⢠⠟⠋⢸⡆⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠻⣄⣻⣟⠛⠋⠁⢀⣀⣀⠤⢚⡽⠁⡏⣙⡻⢿⡒⠒⠒⢤⣤⣤⡤⢤⡤⠴⠚⠛⠉⠀⣿⠙⢤⣀⣀⣀⣀⡠⠞⠀⠀⢸⠃⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⡀⣠⠞⠉⠉⠙⣦⡾⠀⠀⠉⡹⠇⠈⣱⠲⠚⠉⠁⡾⣴⠉⠀⠀⠀⠀⠀⠀⠈⠶⠤⠭⢭⠽⠏⣁⣠⠀⣀⠾⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢳⡝⢒⡦⣤⣄⡀⢻⣿⣿⣿⣀⣤⣤⣼⣧⠒⠛⠛⠋⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣤⠗⠛⠋⠁⠸⠛⠁⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡨⢏⡹⠓⠢⠬⣿⣿⣿⣿⣿⣿⣿⣿⣿⠤⠤⠤⠤⠽⢤⣄⣀⣀⣀⣀⢀⣀⡤⠛⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⠞⣡⠎⠁⠀⠀⣠⣿⡿⡿⠟⠹⣿⣿⣿⡏⠉⠁⠒⠒⢶⠒⠒⠛⢻⡏⠙⠛⠛⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⣠⣾⣧⣼⠇⠀⠀⠀⣼⣿⠟⠀⠀⠀⠀⠀⢻⣿⣧⠀⠀⠀⠀⠈⡄⠀⠀⠸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠛⢿⣿⣿⣦⣄⣠⣼⣿⣋⣀⠀⠀⠀⠀⠀⠸⣿⣿⡀⠀⠀⠀⠀⡇⠀⠀⠀⠸⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣶⣶⣶⣿⣿⣷⠀⠀⠀⣀⣿⣦⣴⣶⣶⣷⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⣻⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣼⣿⣿⣿⣷⣍⣩⠟⠛⠛⠛⠛⠛⢻⣟⣿⣿⣿⡛⢋⠏⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣿⣿⣿⡿⠛⠁⠀⠀⠀⠀⠀⠀⠸⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⠛⠛⠛⠛⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+    As noted in the puzzle text:
+     "To get the final map, after all recursive expansions have been performed,
+      you will still need to perform the final step of deploying all rooms shown
+      in your map in mundane mode." 
+
+      aka I needed to request my program to solve depth NINE not eight to get the
+      real number because my solde_depth is looking at all the levels of the recusive
+      map where depth 0 is just the mundane one. But we need that final expansion at the
+      end as well, so here to get depth "8" we really ask for depth 9
+     */
     solve_depth(&schematic, &mut cache, 9);
     let costs = &cache[&(initial_room, 9)];
     dbg!(costs);
