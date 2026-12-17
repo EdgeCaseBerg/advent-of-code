@@ -132,10 +132,10 @@ fn shortest_path_through_recursive(
         Direction::Right => (midpoint, (maze.len() - 1)),
     };
     let mut weighted_q = BinaryHeap::from([Reverse((0, start, enter_from))]);
-    let mut best_distances = HashMap::from([(start, usize::MAX)]);
+    let mut best_distances = HashMap::from([((start, enter_from), usize::MAX)]);
     while let Some(Reverse((total_steps, position, came_from))) = weighted_q.pop() {
         if best_distances
-            .get(&position)
+            .get(&(position, came_from))
             .is_some_and(|best| *best < total_steps)
         {
             continue;
@@ -152,20 +152,29 @@ fn shortest_path_through_recursive(
                 .get(next_position.0 as usize)
                 .and_then(|v| v.get(next_position.1 as usize))
                 .is_none()
+                && position != goal
             {
+                // however! if we are at the goal, we are at the edge of the maze and therefore
+                // this MIGHT be the door out, so we need to record its position as well.
+                // so we dont fall into this continue if that's the case. that way we can record
+                // the cost of going _through_ the door out the other side.
                 continue;
             }
             let next_position = (next_position.0 as usize, next_position.1 as usize);
             if best_distances
-                .get(&next_position)
+                .get(&(next_position, exit.flip()))
                 .is_none_or(|&best_so_far| best_so_far > total_steps + steps)
             {
-                best_distances.insert(next_position, total_steps + steps);
+                best_distances.insert((next_position, exit.flip()), total_steps + steps);
                 weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
             }
         }
     }
-    best_distances.get(&goal).copied()
+    // dbg!(&best_distances, maze);
+    Direction::all()
+        .iter()
+        .filter_map(|d| best_distances.get(&(goal, *d)).copied())
+        .min()
 }
 
 fn part2(_input: &str) -> usize {
