@@ -48,8 +48,18 @@ fn part1(input: &str) -> usize {
     // We now have the base layer, so we "just" need to recursively expand each room
     // and solve them into the appropriate isomap which can then be solved and counted
     // in such a way that we can walk from left to right without failing and whatnot.
-    solve_depth(&schematic, &mut cache, 8);
-    let costs = &cache[&(initial_room, 8)];
+    solve_depth(&schematic, &mut cache, 9);
+    let costs = &cache[&(initial_room, 9)];
+    dbg!(costs);
+    for depth in 0..=9 {
+        let iso = &cache[&(initial_room, depth)];
+
+        let left_to_right = iso
+            .iter()
+            .find(|iso| iso.enter == Direction::Left && iso.exit == Direction::Right);
+
+        eprintln!("Depth {}: {:?}", depth, left_to_right);
+    }
     if let Some(isomap) = costs
         .iter()
         .find(|iso| iso.enter == Direction::Left && iso.exit == Direction::Right)
