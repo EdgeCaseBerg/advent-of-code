@@ -365,7 +365,7 @@ fn parse(input: &str) -> Schematic {
     fn mundane(lines: &mut Peekable<Lines>) -> Grid<Tile> {
         let mut rows = vec![];
         while let Some(line) = lines.next() {
-            if line.is_empty() {
+            if line.trim().is_empty() {
                 break;
             }
             let room_row: Vec<Tile> = line
@@ -568,6 +568,31 @@ Room "2":
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
             let maybe_steps = schematic.shortest_path_through_mundane('t', dir_in, dir_out);
+            assert_eq!(
+                steps,
+                maybe_steps,
+                "failed for {:?} with {:?}",
+                (dir_in, dir_out),
+                maybe_steps
+            );
+        }
+        let paths = [
+            (Direction::Down, Direction::Left, None),
+            (Direction::Down, Direction::Right, Some(4)),
+            (Direction::Down, Direction::Up, None),
+            (Direction::Right, Direction::Left, None),
+            (Direction::Right, Direction::Down, Some(4)),
+            (Direction::Right, Direction::Up, None),
+            (Direction::Left, Direction::Right, None),
+            (Direction::Left, Direction::Down, None),
+            (Direction::Left, Direction::Up, Some(4)),
+            (Direction::Up, Direction::Down, None),
+            (Direction::Up, Direction::Right, None),
+            (Direction::Up, Direction::Left, Some(4)),
+        ];
+        for (dir_in, dir_out, steps) in paths.into_iter() {
+            // dbg!(schematic.deploy_mundane('2'));
+            let maybe_steps = schematic.shortest_path_through_mundane('2', dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
