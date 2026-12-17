@@ -118,7 +118,7 @@ fn shortest_path_through_recursive(
     enter_from: Direction,
     exit_to: Direction,
 ) -> Option<usize> {
-    let midpoint = (maze.len() - 1) / 2;
+    let midpoint = maze.len() / 2;
     let start = match enter_from {
         Direction::Up => (0, midpoint),
         Direction::Down => (maze.len() - 1, midpoint),
@@ -209,7 +209,7 @@ fn shortest_path_through_mundane(
     enter_from: Direction,
     exit_to: Direction,
 ) -> Option<usize> {
-    let midpoint = (maze.len() - 1) / 2;
+    let midpoint = maze.len() / 2;
     assert_eq!(Tile::Path, maze[0][midpoint], "{:?}", (&maze, midpoint));
     assert_eq!(Tile::Path, maze[midpoint][0]);
     let start = match enter_from {
