@@ -166,15 +166,18 @@ fn shortest_path_through_recursive(
             }
             let next_position = (next_position.0 as usize, next_position.1 as usize);
             let final_traversal_cost = if next_position == goal {
-                goal_costs
+                let Some(c) = goal_costs
                     .iter()
                     .find(|iso| iso.enter == exit.flip() && iso.exit == exit_to)
                     .map(|i| i.steps)
-                    .unwrap_or(0)
+                else {
+                    continue;
+                };
+                c
             } else {
                 0
             };
-            let steps = total_steps + steps + final_traversal_cost;
+            let steps = total_steps + steps + final_traversal_cost + 1;
             if best_distances
                 .get(&(next_position, exit.flip()))
                 .is_none_or(|&best_so_far| best_so_far > steps)
