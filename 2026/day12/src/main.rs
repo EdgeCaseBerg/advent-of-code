@@ -131,8 +131,12 @@ fn shortest_path_through_recursive(
         Direction::Left => (midpoint, 0),
         Direction::Right => (midpoint, (maze.len() - 1)),
     };
+    let Some(final_tile) = maze.get(goal.0).and_then(|v| v.get(goal.1)) else {
+        panic!("The goal was not found in the maze??? {:?}", (goal, maze));
+    };
+    let goal_costs = isomaps[&final_tile];
     let mut weighted_q = BinaryHeap::from([Reverse((0, start, enter_from))]);
-    let mut best_distances = HashMap::from([((start, enter_from), usize::MAX)]);
+    let mut best_distances = HashMap::from([((start, enter_from), 0)]);
     while let Some(Reverse((total_steps, position, came_from))) = weighted_q.pop() {
         if best_distances
             .get(&(position, came_from))
@@ -161,12 +165,22 @@ fn shortest_path_through_recursive(
                 continue;
             }
             let next_position = (next_position.0 as usize, next_position.1 as usize);
+            let final_traversal_cost = if next_position == goal {
+                goal_costs
+                    .iter()
+                    .find(|iso| iso.enter == exit.flip() && iso.exit == exit_to)
+                    .map(|i| i.steps)
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let steps = total_steps + steps + final_traversal_cost;
             if best_distances
                 .get(&(next_position, exit.flip()))
-                .is_none_or(|&best_so_far| best_so_far > total_steps + steps)
+                .is_none_or(|&best_so_far| best_so_far > steps)
             {
-                best_distances.insert((next_position, exit.flip()), total_steps + steps);
-                weighted_q.push(Reverse((total_steps + steps, next_position, exit.flip())));
+                best_distances.insert((next_position, exit.flip()), steps);
+                weighted_q.push(Reverse((steps, next_position, exit.flip())));
             }
         }
     }
@@ -266,7 +280,8 @@ impl Schematic {
                     .into_iter()
                     .filter(move |d| *d != enter)
                     .filter_map(move |exit| {
-                        match self.shortest_path_through_mundane(name, enter, exit) {
+                        let maze = self.deploy_mundane(name);
+                        match self.shortest_path_through_mundane(maze, enter, exit) {
                             Some(steps) => Some(IsoMap { enter, exit, steps }),
                             None => None,
                         }
@@ -274,14 +289,12 @@ impl Schematic {
             })
             .collect()
     }
-    // this is what we'll be caching dp style most likely.
     fn shortest_path_through_mundane(
         &self,
-        name: char,
+        maze: &Grid<Tile>,
         enter_from: Direction,
         exit_to: Direction,
     ) -> Option<usize> {
-        let maze = self.deploy_mundane(name);
         let midpoint = (maze.len() - 1) / 2;
         assert_eq!(Tile::Path, maze[0][midpoint], "{:?}", (&maze, midpoint));
         assert_eq!(Tile::Path, maze[midpoint][0]);
@@ -472,49 +485,6 @@ Room "2":
         assert_eq!(vec!['t', '2', 't', 't', 't'], defs[2].recursive[2]);
         assert_eq!(vec![Path, Path, Wall, Path, Path], defs[2].mundane[2]);
     }
-    const DEPLOYED_T: &str = r#"
-##.####.####.####.####.##
-###.##..####..###..####.#
-..#....#....#....#....#..
-#.#####..##..###..###.###
-##.####.####.####.####.##
-##.####.####.####.####.##
-#..#####.##..#####.###..#
-..#....#....#....#....#..
-##..##.#####..##.####..##
-##.####.####.####.####.##
-##.####.####.####.####.##
-##..###..###..##..####..#
-..#....#....#....#....#..
-#...##...##..####..##...#
-##.####.####.####.####.##   
-##.####.####.####.####.##
-##..###..###..##..#####.#
-..#....#....#....#....#..
-#..###..###..####..##.###
-##.####.####.####.####.##
-##.####.####.####.####.##
-###.####.###..####.###..#
-..#....#....#....#....#..
-#.####.####..###.####..##
-##.####.####.####.####.##"#;
-    // #[test]
-    fn deploy_test() {
-        let schematic = parse(&EXAMPLE_INPUT);
-
-        assert_eq!(
-            'T', schematic.definitions[0].name,
-            "{:?}",
-            schematic.definitions
-        );
-        // TODO: change this the above deployed is a single deployment
-        // of the recursive mode to expand the 5x5 to 25x25 but I'm not
-        // if I'll even code that in, it would probably be more memory
-        // efficient _not_ to and just solve each piece individually and then
-        // represent each layer with which directions you're allowed and all that.
-        // since each layers tile is isomorphic to another layer's tile eventually.
-        // in my mind
-    }
     #[test]
     fn single_maze_traversal() {
         /*    |
@@ -545,7 +515,8 @@ Room "2":
             (Direction::Up, Direction::Right, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            let maybe_steps = schematic.shortest_path_through_mundane('T', dir_in, dir_out);
+            let maze = schematic.deploy_mundane('T');
+            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -567,7 +538,8 @@ Room "2":
             (Direction::Up, Direction::Right, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            let maybe_steps = schematic.shortest_path_through_mundane('t', dir_in, dir_out);
+            let maze = schematic.deploy_mundane('t');
+            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -591,8 +563,8 @@ Room "2":
             (Direction::Up, Direction::Left, Some(4)),
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
-            // dbg!(schematic.deploy_mundane('2'));
-            let maybe_steps = schematic.shortest_path_through_mundane('2', dir_in, dir_out);
+            let maze = schematic.deploy_mundane('2');
+            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -601,6 +573,53 @@ Room "2":
                 maybe_steps
             );
         }
+    }
+    const DEPLOYED_T: &str = r#"
+##.####.####.####.####.##
+###.##..####..###..####.#
+..#....#....#....#....#..
+#.#####..##..###..###.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+#..#####.##..#####.###..#
+..#....#....#....#....#..
+##..##.#####..##.####..##
+##.####.####.####.####.##
+##.####.####.####.####.##
+##..###..###..##..####..#
+..#....#....#....#....#..
+#...##...##..####..##...#
+##.####.####.####.####.##   
+##.####.####.####.####.##
+##..###..###..##..#####.#
+..#....#....#....#....#..
+#..###..###..####..##.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+###.####.###..####.###..#
+..#....#....#....#....#..
+#.####.####..###.####..##
+##.####.####.####.####.##"#;
+    #[test]
+    fn properly_traverses_expanded_mundane() {
+        let maze = DEPLOYED_T
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|row| {
+                row.chars()
+                    .filter(|c| !c.is_whitespace())
+                    .map(|c| match c {
+                        '#' => Tile::Wall,
+                        '.' => Tile::Path,
+                        _ => unreachable!(),
+                    })
+                    .collect()
+            })
+            .collect();
+        let schematic = parse(&EXAMPLE_INPUT);
+        let steps =
+            schematic.shortest_path_through_mundane(&maze, Direction::Left, Direction::Right);
+        assert_eq!(40, steps.expect("no solution given"));
     }
     #[test]
     fn isomorph_mundance_conversion() {
@@ -618,7 +637,7 @@ Room "2":
                 .is_none()
         );
     }
-    // #[test]
+    #[test]
     fn example() {
         assert_eq!(19472200, part1(&EXAMPLE_INPUT));
     }
@@ -646,5 +665,30 @@ Room "2":
             panic!("no entrance on the left or exit on the right for T, which is wrong!");
         };
         assert_eq!(40, cost);
+    }
+    #[test]
+    fn test_shortest_path_through_recursive() {
+        let schematic = parse(&EXAMPLE_INPUT);
+        // dbg!(&schematic.definitions.iter().find(|r| r.name == '2'));
+        let maze = schematic
+            .definitions
+            .iter()
+            .find(|r| r.name == 'T')
+            .expect("no T?");
+        let mut cache: HashMap<char, Vec<IsoMap>> = schematic
+            .definitions
+            .clone()
+            .into_iter()
+            .map(|definition| (definition.name, schematic.isomorph(definition.name)))
+            .collect();
+        // dbg!(&cache);
+        let mut cache: HashMap<char, &Vec<IsoMap>> = cache.iter().map(|(k, v)| (*k, v)).collect();
+        let maybe = shortest_path_through_recursive(
+            &maze.recursive,
+            &cache,
+            Direction::Left,
+            Direction::Right,
+        );
+        assert_eq!(40, maybe.expect("no cost calculation?"));
     }
 }
