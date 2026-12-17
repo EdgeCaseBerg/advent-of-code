@@ -184,11 +184,69 @@ fn shortest_path_through_recursive(
             }
         }
     }
-    // dbg!(&best_distances, maze);
+    // I do compute the "off grid" tile, which technically should take the 
+    // traversal step at the end into account but while doing this does allow
+    // for a depth of 1 to solve, it's off by millions at depth 8 so somethings
+    // not right with the idea using this. 
+    // let (dy, dx) = exit_to.dydx();
+    // let final_d = (
+    //     (goal.0 as isize + dy) as usize,
+    //     (goal.1 as isize + dx) as usize,
+    // );
+    // dbg!(&best_distances);
+    // eprintln!("{:?}", final_d);
+    // Direction::all()
+    //     .iter()
+    //     .filter_map(|d| best_distances.get(&(final_d, *d)).copied())
+    //     .min()
     Direction::all()
         .iter()
         .filter_map(|d| best_distances.get(&(goal, *d)).copied())
         .min()
+}
+fn shortest_path_through_mundane(
+    maze: &Grid<Tile>,
+    enter_from: Direction,
+    exit_to: Direction,
+) -> Option<usize> {
+    let midpoint = (maze.len() - 1) / 2;
+    assert_eq!(Tile::Path, maze[0][midpoint], "{:?}", (&maze, midpoint));
+    assert_eq!(Tile::Path, maze[midpoint][0]);
+    let start = match enter_from {
+        Direction::Up => (0, midpoint),
+        Direction::Down => (maze.len() - 1, midpoint),
+        Direction::Left => (midpoint, 0),
+        Direction::Right => (midpoint, maze.len() - 1),
+    };
+    let goal = match exit_to {
+        Direction::Up => (0, midpoint),
+        Direction::Down => (maze.len() - 1, midpoint),
+        Direction::Left => (midpoint, 0),
+        Direction::Right => (midpoint, (maze.len() - 1)),
+    };
+    let mut seen = HashSet::new();
+    let mut q = VecDeque::new();
+    q.push_front((start, 0));
+    while let Some((tile, steps)) = q.pop_front() {
+        if tile == goal {
+            return Some(steps);
+        }
+        if seen.contains(&tile) {
+            continue;
+        }
+        for direction in Direction::all() {
+            let (dy, dx) = direction.dydx();
+            let target = (tile.0 as isize + dy, tile.1 as isize + dx);
+            if let Some(Tile::Path) = maze
+                .get(target.0 as usize)
+                .and_then(|v| v.get(target.1 as usize))
+            {
+                q.push_back(((target.0 as usize, target.1 as usize), steps + 1));
+            }
+        }
+        seen.insert(tile);
+    }
+    None
 }
 
 fn part2(_input: &str) -> usize {
@@ -281,58 +339,13 @@ impl Schematic {
                     .filter(move |d| *d != enter)
                     .filter_map(move |exit| {
                         let maze = self.deploy_mundane(name);
-                        match self.shortest_path_through_mundane(maze, enter, exit) {
+                        match shortest_path_through_mundane(maze, enter, exit) {
                             Some(steps) => Some(IsoMap { enter, exit, steps }),
                             None => None,
                         }
                     })
             })
             .collect()
-    }
-    fn shortest_path_through_mundane(
-        &self,
-        maze: &Grid<Tile>,
-        enter_from: Direction,
-        exit_to: Direction,
-    ) -> Option<usize> {
-        let midpoint = (maze.len() - 1) / 2;
-        assert_eq!(Tile::Path, maze[0][midpoint], "{:?}", (&maze, midpoint));
-        assert_eq!(Tile::Path, maze[midpoint][0]);
-        let start = match enter_from {
-            Direction::Up => (0, midpoint),
-            Direction::Down => (maze.len() - 1, midpoint),
-            Direction::Left => (midpoint, 0),
-            Direction::Right => (midpoint, maze.len() - 1),
-        };
-        let goal = match exit_to {
-            Direction::Up => (0, midpoint),
-            Direction::Down => (maze.len() - 1, midpoint),
-            Direction::Left => (midpoint, 0),
-            Direction::Right => (midpoint, (maze.len() - 1)),
-        };
-        let mut seen = HashSet::new();
-        let mut q = VecDeque::new();
-        q.push_front((start, 0));
-        while let Some((tile, steps)) = q.pop_front() {
-            if tile == goal {
-                return Some(steps);
-            }
-            if seen.contains(&tile) {
-                continue;
-            }
-            for direction in Direction::all() {
-                let (dy, dx) = direction.dydx();
-                let target = (tile.0 as isize + dy, tile.1 as isize + dx);
-                if let Some(Tile::Path) = maze
-                    .get(target.0 as usize)
-                    .and_then(|v| v.get(target.1 as usize))
-                {
-                    q.push_back(((target.0 as usize, target.1 as usize), steps + 1));
-                }
-            }
-            seen.insert(tile);
-        }
-        None
     }
 }
 fn parse(input: &str) -> Schematic {
@@ -516,7 +529,7 @@ Room "2":
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
             let maze = schematic.deploy_mundane('T');
-            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
+            let maybe_steps = shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -539,7 +552,7 @@ Room "2":
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
             let maze = schematic.deploy_mundane('t');
-            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
+            let maybe_steps = shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -564,7 +577,7 @@ Room "2":
         ];
         for (dir_in, dir_out, steps) in paths.into_iter() {
             let maze = schematic.deploy_mundane('2');
-            let maybe_steps = schematic.shortest_path_through_mundane(&maze, dir_in, dir_out);
+            let maybe_steps = shortest_path_through_mundane(&maze, dir_in, dir_out);
             assert_eq!(
                 steps,
                 maybe_steps,
@@ -617,8 +630,7 @@ Room "2":
             })
             .collect();
         let schematic = parse(&EXAMPLE_INPUT);
-        let steps =
-            schematic.shortest_path_through_mundane(&maze, Direction::Left, Direction::Right);
+        let steps = shortest_path_through_mundane(&maze, Direction::Left, Direction::Right);
         assert_eq!(40, steps.expect("no solution given"));
     }
     #[test]
@@ -651,7 +663,6 @@ Room "2":
             .map(|definition| ((definition.name, 0), schematic.isomorph(definition.name)))
             .collect();
         dbg!(&cache);
-        // assert!(false);
         solve_depth(&schematic, &mut cache, 1);
         let costs = &cache[&(initial_room, 1)];
         let cost = if let Some(isomap) = costs
